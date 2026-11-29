@@ -41,6 +41,11 @@ add_library(noodle_model STATIC
     src/model/Hops.cpp
     src/model/Verbs.cpp
     src/model/CanvasGeom.cpp
+    # s004 (M3): the layout engine -- a split class (index: include/model/Layout.hpp)
+    src/model/Layout.cpp
+    src/model/Layout_shells.cpp
+    src/model/Layout_tidy.cpp
+    src/model/Layout_containers.cpp
     src/model/io/Json.cpp
     src/model/io/Bundle.cpp
 )
@@ -53,6 +58,7 @@ target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/thir
 add_executable(noodle_selftest
     src/selftest.cpp
     src/selftest_model.cpp
+    src/selftest_layout.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)

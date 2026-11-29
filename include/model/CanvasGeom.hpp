@@ -1,21 +1,28 @@
 #pragma once
-// model::canvas -- the Canvas's plane geometry (M2, s003). GTK-free, selftested.
+// model::canvas -- the Canvas's plane geometry (M2 s003, layout M3 s004).
+// GTK-free, selftested.
 //
 // CanvasView draws and hit-tests what arrange() returns; nothing here knows
 // about Cairo or Pango. Text size is the one thing only the view can measure,
 // so it comes in as a SizeFn.
 //
-//   * Where an idea is: its pin in the view if it has one; else a PROVISIONAL
-//     spot seeded here (around the neighbour it was made off, else on a row) --
-//     drawn, never written. The seed ignores pins, so pinning one idea never
-//     moves another. M3's layout engine replaces the seed; a drag pins.
+//   * Where an idea is: its pin in the view if it has one; else where
+//     model::Layout (Plane mode) puts it -- drawn, never written. The layout
+//     aims unpinned ideas by structure (hops, threads, weights) and relaxes
+//     them around the pins, so a pin can push a neighbour it lands on but
+//     never re-aims anything. A drag pins.
+//   * `frozen` (a drag in flight): every idea not pinned stays where it was
+//     at the press -- no layout runs while the pointer moves, so nothing
+//     shuffles under the drag. The layout runs again when it ends.
 //   * A container's frame is the union of its members (ideas and inner
 //     frames) plus padding and a banner strip on top; an empty container is a
 //     fixed-size frame at its own spot. Deepest frames are computed first.
+//     The layout sizes a container's block the same way, so the two agree.
 //   * `held` ideas (the ones being dragged, with where they were at the
 //     press) count toward the frames of the containers they are leaving AT
 //     THAT OLD SPOT -- the frames hold still under the drag, so you can pull
 //     an idea OUT of a box and drop it somewhere else.
+#include "model/Layout.hpp"
 #include "model/Map.hpp"
 
 #include <functional>
@@ -44,21 +51,25 @@ inline constexpr double kPad    = 22;    // frame padding around members
 inline constexpr double kBanner = 30;    // the banner strip inside a frame's top
 inline constexpr double kEmptyW = 220;   // an empty container
 inline constexpr double kEmptyH = 140;
-inline constexpr double kRing   = 170;   // seed / free-spot distance from the anchor
-inline constexpr double kRowGap = 320;   // seed: unconnected ideas, side by side
+inline constexpr double kRing   = 170;   // free-spot distance from the anchor
 
 struct Scene {
     std::map<Uuid, Vec3> at;              // every idea's centre (a container: its own spot)
     std::map<Uuid, Rect> box;             // ideas: their shape's box; containers: the frame
     std::vector<Uuid>    frames;          // containers, OUTERMOST first (the draw order)
     std::vector<Uuid>    blocks;          // non-containers, creation order (the draw order)
-    std::set<Uuid>       provisional;     // seeded, not pinned
+    std::set<Uuid>       provisional;     // placed by the layout, not pinned
+    std::map<Uuid, int>  hop;             // the layout's hops from its island's focus (-1: none)
     int                  depth_of(const Uuid& id, const Map& m) const;
 };
 
 // Place everything for view `v`. Ideas a Filter hides are left out (and do not
 // count toward frames).
-Scene arrange(const Map& m, const ViewId& v, const SizeFn& size, const std::map<Uuid, Vec3>& held = {});
+Scene arrange(const Map& m, const ViewId& v, const SizeFn& size, const std::map<Uuid, Vec3>& held = {},
+              const std::map<Uuid, Vec3>* frozen = nullptr);
+
+// The Layout options the canvas uses (pixels, its frame constants).
+Layout::Options layout_options(const ViewId& v, const SizeFn& size);
 
 // What is under (x, y): the topmost block, else the deepest frame; "" = none.
 Uuid hit(const Scene& s, const Map& m, double x, double y);

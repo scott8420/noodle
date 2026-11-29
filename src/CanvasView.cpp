@@ -28,6 +28,7 @@ CanvasView::CanvasView(model::Map& map, model::MapJournal& journal)
 }
 
 CanvasView::~CanvasView() {
+    if (m_tick) remove_tick_callback(m_tick);
     m_hint_timer.disconnect();
     m_editor.unparent();
 }
@@ -55,6 +56,11 @@ void CanvasView::map_replaced() {  // New / Open: nothing from the old map survi
     m_sel_thread.clear();
     m_sizes.clear();
     m_scene.reset();
+    m_shown.reset();          // a new map appears where it is: no settle
+    m_between.reset();
+    m_from.clear();
+    m_from_at.clear();
+    m_frozen.clear();
     m_sel_changed.emit();
     queue_draw();
 }
@@ -64,10 +70,68 @@ void CanvasView::map_replaced() {  // New / Open: nothing from the old map survi
 const cv::Scene& CanvasView::scene() {
     if (!m_scene) {
         static const std::map<Uuid, model::Vec3> none;
+        const bool moving = m_drag == Drag::Move;
         m_scene = cv::arrange(m_map, kView, [this](const model::Idea& i) { return measure(i); },
-                              m_drag == Drag::Move ? m_start : none);
+                              moving ? m_start : none, moving ? &m_frozen : nullptr);
+        if (!moving) start_settle();
     }
     return *m_scene;
+}
+
+// The layout moved something that was on screen: glide every moved box from
+// where it was last painted (mid-settle too) to its new place. New ideas just
+// appear; gone ones just go.
+void CanvasView::start_settle() {
+    if (!m_shown) return;
+    std::map<Uuid, cv::Rect> from;
+    std::map<Uuid, model::Vec3> from_at;
+    for (const auto& [id, b] : m_scene->box) {
+        const auto old = m_shown->box.find(id);
+        if (old == m_shown->box.end()) continue;
+        const cv::Rect& o = old->second;
+        if (std::fabs(o.x - b.x) + std::fabs(o.y - b.y) + std::fabs(o.w - b.w) + std::fabs(o.h - b.h) < 0.5) continue;
+        from[id] = o;
+        if (auto a = m_shown->at.find(id); a != m_shown->at.end()) from_at[id] = a->second;
+    }
+    if (from.empty()) { m_from.clear(); m_from_at.clear(); return; }
+    m_from = std::move(from);
+    m_from_at = std::move(from_at);
+    m_settle_t0 = g_get_monotonic_time();
+    if (!m_tick)
+        m_tick = add_tick_callback([this](const Glib::RefPtr<Gdk::FrameClock>&) {
+            queue_draw();
+            if (!m_from.empty()) return true;
+            m_tick = 0;
+            return false;
+        });
+}
+
+const cv::Scene& CanvasView::painted() {
+    const auto& s = scene();
+    if (m_from.empty()) { m_shown = s; return s; }
+    const double t = (g_get_monotonic_time() - m_settle_t0) / 1000.0 / m_settle_ms;
+    if (t >= 1) {
+        m_from.clear();
+        m_from_at.clear();
+        m_settle_ms = 450;
+        m_shown = s;
+        return s;
+    }
+    const double e = 1 - (1 - t) * (1 - t) * (1 - t);   // ease out: quick, then settling
+    const auto lerp = [e](double a, double b) { return a + (b - a) * e; };
+    m_between = s;
+    for (const auto& [id, f] : m_from) {
+        auto b = m_between->box.find(id);
+        if (b == m_between->box.end()) continue;
+        cv::Rect& r = b->second;
+        r = {lerp(f.x, r.x), lerp(f.y, r.y), lerp(f.w, r.w), lerp(f.h, r.h)};
+        if (auto a = m_from_at.find(id); a != m_from_at.end() && m_between->at.contains(id)) {
+            auto& at = m_between->at[id];
+            at = {lerp(a->second.x, at.x), lerp(a->second.y, at.y), 0};
+        }
+    }
+    m_shown = *m_between;
+    return *m_between;
 }
 
 namespace {
@@ -322,6 +386,13 @@ void CanvasView::delete_selection() {
     select({});
     m_journal.reselect({});
     if (auto lg = log::get(log::Area::Shell)) lg->info("canvas: delete -> {}", m_journal.undo_label());
+}
+
+void CanvasView::tidy() {
+    if (!model::verbs::tidy(m_journal, m_map, kView)) return;   // nothing pinned: already tidy
+    m_settle_ms = 800;   // Tidy settles slower than an everyday nudge (R6.2)
+    m_scene.reset();
+    queue_draw();
 }
 
 void CanvasView::edit_selection() {

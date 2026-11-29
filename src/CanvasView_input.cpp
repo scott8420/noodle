@@ -267,6 +267,7 @@ void CanvasView::on_drag_update(double dx, double dy) {
             for (const auto& id : set)
                 if (auto it = s.at.find(id); it != s.at.end()) { m_moving.push_back(id); m_start[id] = it->second; }
             if (m_moving.empty()) { m_drag = Drag::None; return; }
+            m_frozen = s.at;   // nothing else moves while the pointer does
             model::verbs::drag_begin(m_journal, m_map, kView, m_moving);
             m_drag = Drag::Move;
             m_scene.reset();
@@ -320,6 +321,7 @@ void CanvasView::on_drag_end(double dx, double dy) {
             m_journal.reselect(selection_keys());
             m_moving.clear();
             m_start.clear();
+            m_frozen.clear();
             m_drop.clear();
             break;
         }
@@ -369,6 +371,7 @@ void CanvasView::cancel_drag() {
     m_drag = Drag::None;
     m_moving.clear();
     m_start.clear();
+    m_frozen.clear();
     m_drop.clear();
     m_hover.clear();
     m_drag_gesture->reset();

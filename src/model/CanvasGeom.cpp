@@ -50,59 +50,40 @@ Vec3 free_spot(const Scene& s, const Vec3& anchor, Size sz) {
     return {anchor.x + kRing * 4, anchor.y, 0};
 }
 
-Scene arrange(const Map& m, const ViewId& v, const SizeFn& size, const std::map<Uuid, Vec3>& held) {
+Layout::Options layout_options(const ViewId& v, const SizeFn& size) {
+    return Layout::plane(v, [size](const Idea& i) { const Size z = size(i); return Layout::Extent{z.w, z.h}; },
+                         kPad, kBanner, {kEmptyW, kEmptyH});
+}
+
+Scene arrange(const Map& m, const ViewId& v, const SizeFn& size, const std::map<Uuid, Vec3>& held,
+              const std::map<Uuid, Vec3>* frozen) {
     Scene s;
     const Filter& filter = m.view(v).filter;
     std::vector<const Idea*> shown;
     for (const Idea* i : m.ideas())
         if (filter.shows(i->kind)) shown.push_back(i);
 
-    // 1. SEED every idea, in creation order, as if nothing were pinned: around
-    //    the neighbour on its oldest thread, else beside a seeded sibling / its
-    //    container, else on a row. The seed reads structure only, never pins,
-    //    so dragging one idea (pinning it) never moves the ones you didn't
-    //    touch, and an idea's seed depends only on ideas made before it.
-    Scene seed;
-    int row = 0;
-    for (const Idea* i : shown) {
-        const Size sz = size_of(*i, size);
-        // The anchor is the neighbour on its OLDEST thread (usually the one it
-        // was made off): a thread added later, or a weight changed, never
-        // re-anchors it -- so the seed stays put while the map grows.
-        std::optional<Vec3> anchor;
-        std::int64_t oldest = 0;
-        for (const Thread* t : m.threads_of(i->id)) {
-            const Uuid& other = t->a == i->id ? t->b : t->a;
-            if (auto it = seed.at.find(other); it != seed.at.end() && (!anchor || t->order < oldest)) {
-                oldest = t->order;
-                anchor = it->second;
-            }
-        }
-        if (!anchor && !i->container.empty()) {
-            for (const Idea* sib : m.members(i->container))
-                if (auto it = seed.at.find(sib->id); it != seed.at.end()) { anchor = it->second; break; }
-            if (!anchor)
-                if (auto it = seed.at.find(i->container); it != seed.at.end()) anchor = it->second;
-        }
-        Vec3 c;
-        if (anchor) {
-            c = free_spot(seed, *anchor, sz);
-        } else {
-            c = {row++ * kRowGap, 0, 0};
-            if (!free_at(seed, centred(c, sz))) c = free_spot(seed, c, sz);
-        }
-        seed.at[i->id] = c;
-        if (i->kind != Kind::Container) {
-            seed.box[i->id] = centred(c, sz);
-            seed.blocks.push_back(i->id);
-        }
+    // 1. Where the layout puts everything -- or, mid-drag, where it all was at
+    //    the press (an idea the snapshot lacks means it is stale: lay out).
+    std::map<Uuid, Vec3> placed;
+    bool use_frozen = frozen != nullptr;
+    if (use_frozen)
+        for (const Idea* i : shown) if (!frozen->contains(i->id)) { use_frozen = false; break; }
+    if (use_frozen) {
+        placed = *frozen;
+    } else {
+        Layout::Options o = layout_options(v, size);
+        o.held = held;
+        const auto r = Layout::run(m, o);
+        for (const auto& [id, p] : r.ideas) { placed[id] = p.at; s.hop[id] = p.hop; }
     }
-    // 2. A pin wins: the hand put it there. Everything else sits at its seed.
+    // 2. A pin wins: the hand put it there.
     for (const Idea* i : shown) {
         Vec3 c;
         if (auto p = m.pin(v, i->id)) c = *p;
-        else { c = seed.at.at(i->id); s.provisional.insert(i->id); }
+        else { c = placed.at(i->id); s.provisional.insert(i->id); }
         s.at[i->id] = c;
+        if (!s.hop.contains(i->id)) s.hop[i->id] = -1;
         if (i->kind != Kind::Container) {
             s.box[i->id] = centred(c, size_of(*i, size));
             s.blocks.push_back(i->id);

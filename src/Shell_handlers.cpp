@@ -144,8 +144,8 @@ void Shell::on_save_as() {  // handler: a name -> <name>.noodle
     });
 }
 
-void Shell::on_tidy() {  // handler: forget the canvas's hand positions (one step)
-    model::verbs::tidy(m_journal, m_map, model::views::kCanvas);
+void Shell::on_tidy() {  // handler: forget the canvas's hand positions (one step), settle into the layout
+    m_canvas.tidy();
 }
 
 bool Shell::on_close_request() {  // handler: the window's X / Ctrl+Q

@@ -88,8 +88,9 @@ void shape_path(const Cairo::RefPtr<Cairo::Context>& cr, model::Shape s, const c
 void CanvasView::on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
     prune_selection();
     draw_background(cr, w, h);
-    const auto& s = scene();
+    const auto& s = painted();
     if (s.at.empty()) { draw_empty(cr, w, h); return; }
+    m_paint = &s;
 
     cr->save();
     const auto& t = m_map.view(model::views::kCanvas).camera.target;
@@ -128,6 +129,7 @@ void CanvasView::on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) 
         cr->stroke();
     }
     draw_hint(cr, w, h);
+    m_paint = nullptr;
 }
 
 void CanvasView::draw_background(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
@@ -166,7 +168,7 @@ void CanvasView::draw_empty(const Cairo::RefPtr<Cairo::Context>& cr, int w, int 
 
 // R3.2: a container is translucent, its words a banner inside, out of the way.
 void CanvasView::draw_frame(const Cairo::RefPtr<Cairo::Context>& cr, const model::Idea& c) {
-    const auto& s = *m_scene;
+    const auto& s = m_paint ? *m_paint : *m_scene;
     const auto it = s.box.find(c.id);
     if (it == s.box.end()) return;
     const cv::Rect& b = it->second;
@@ -199,7 +201,7 @@ void CanvasView::draw_frame(const Cairo::RefPtr<Cairo::Context>& cr, const model
 // R2.5: faint at rest, brighter on hover, brightest when it or an end is
 // selected; with a selection, the threads it doesn't touch dim.
 void CanvasView::draw_thread(const Cairo::RefPtr<Cairo::Context>& cr, const model::Thread& t) {
-    const auto& s = *m_scene;
+    const auto& s = m_paint ? *m_paint : *m_scene;
     if (!s.box.contains(t.a) || !s.box.contains(t.b)) return;   // an end is filtered out
     const auto* ia = m_map.idea(t.a);
     const auto* ib = m_map.idea(t.b);
@@ -242,7 +244,7 @@ void CanvasView::draw_thread(const Cairo::RefPtr<Cairo::Context>& cr, const mode
 }
 
 void CanvasView::draw_block(const Cairo::RefPtr<Cairo::Context>& cr, const model::Idea& i) {
-    const auto& s = *m_scene;
+    const auto& s = m_paint ? *m_paint : *m_scene;
     const auto it = s.box.find(i.id);
     if (it == s.box.end()) return;
     const cv::Rect& b = it->second;

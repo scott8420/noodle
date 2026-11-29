@@ -408,7 +408,7 @@ void model_selftest(const Check& check) {
         for (std::size_t a = 0; a < s.blocks.size(); ++a)
             for (std::size_t b = a + 1; b < s.blocks.size(); ++b)
                 if (s.box[s.blocks[a]].overlaps(s.box[s.blocks[b]])) apart = false;
-        check("canvas: seeded blocks do not overlap", apart, "");
+        check("canvas: laid-out blocks do not overlap", apart, "");
         check("canvas: the container is a frame, not a block",
               s.frames == std::vector<std::string>{f.ids[3]} && s.blocks.size() == 4, "");
         auto fr = s.box[f.ids[3]];
@@ -428,14 +428,20 @@ void model_selftest(const Check& check) {
             const auto moved = cv::arrange(d.map, m::views::kCanvas, size);
             check("canvas: pinning one idea moves no other",
                   moved.at.at(f.ids[2]) == ids2 && moved.at.at(f.ids[0]) == (m::Vec3{-900, -900, 0}), "");
+            // s004: a thread is structure, so the layout may re-form around it
+            // (M3) -- but pins stay put and blocks still do not overlap.
             const auto t = vb::add_thread(d.j, d.map, f.ids[2], f.ids[4], 50);
             const auto linked = cv::arrange(d.map, m::views::kCanvas, size);
-            bool still = true;
-            for (const auto& [id, at] : moved.at) if (linked.at.at(id) != at) still = false;
-            check("canvas: a new, heavy thread re-seeds nothing", !t.empty() && still, "");
+            bool clean = true;
+            for (std::size_t a = 0; a < linked.blocks.size(); ++a)
+                for (std::size_t b = a + 1; b < linked.blocks.size(); ++b)
+                    if (linked.box.at(linked.blocks[a]).overlaps(linked.box.at(linked.blocks[b]))) clean = false;
+            check("canvas: a new thread re-forms the layout, pins stay, nothing overlaps",
+                  !t.empty() && clean && linked.at.at(f.ids[0]) == (m::Vec3{-900, -900, 0}) &&
+                  linked.at.at(f.ids[1]) == (m::Vec3{500, 500, 0}), "");
             d.j.undo();
             d.j.undo();
-            check("canvas: ...and undo puts it back on its seed",
+            check("canvas: ...and undo puts it back where the layout had it",
                   cv::arrange(d.map, m::views::kCanvas, size).at.at(f.ids[0]) == ids0, "");
         }
         check("canvas: arrange is deterministic",

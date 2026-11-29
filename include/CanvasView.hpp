@@ -59,12 +59,15 @@ public:
     void link_selected();                                // category: verbs: thread the two selected ideas (L)
     void delete_selection();                             // category: verbs: Delete / BackSpace
     void edit_selection();                               // category: verbs: Enter / F2 / double-click -> popover
+    void tidy();                                         // category: verbs: forget the hand positions, settle (one step)
     void fit();                                          // category: camera: everything in view (Home)
     void reset_zoom();                                   // category: camera: 1:1 (Ctrl+0)
 
 private:
     // ── CanvasView.cpp ──────────────────────────────────────────────────────
     const model::canvas::Scene& scene();                 // category: scene: arranged on demand, cached until a write
+    const model::canvas::Scene& painted();               // category: scene: what to paint now (mid-settle: in between)
+    void start_settle();                                 // category: scene: the layout moved things -> glide there
     model::canvas::Size measure(const model::Idea& i);   // category: scene: text -> block size (cached)
     Glib::RefPtr<Pango::Layout> title_layout(const model::Idea& i);   // category: scene: the block's text
     double zoom() const;                                 // category: camera
@@ -110,6 +113,18 @@ private:
 
     // Scene cache. Invalidated by every map write (map_changed) and by a drag.
     std::optional<model::canvas::Scene> m_scene;
+    // The settle (R5.3 / R6.2): when a new scene moves what was on screen, each
+    // box glides from where it was painted to where it now is. Paint only --
+    // hits use the final scene. Never during a drag (the scene is frozen).
+    std::optional<model::canvas::Scene> m_shown;          // the last scene painted
+    std::optional<model::canvas::Scene> m_between;        // mid-settle: what is painted
+    std::map<model::Uuid, model::canvas::Rect> m_from;    // where each moving box started
+    std::map<model::Uuid, model::Vec3>         m_from_at;
+    gint64                                     m_settle_t0 = 0;
+    double                                     m_settle_ms = 450;
+    guint                                      m_tick = 0;
+    const model::canvas::Scene*                m_paint = nullptr;   // set for the length of on_draw
+    std::map<model::Uuid, model::Vec3>         m_frozen;  // every idea at the press of a move
     std::map<std::string, model::canvas::Size> m_sizes;   // "<shape>|<kind>|<title>" -> size
 
     // Selection (not undoable): ideas, or one thread.
