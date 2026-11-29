@@ -289,6 +289,29 @@ void Shell::export_to(Export what, const std::filesystem::path& file) {  // help
                 else Glib::signal_timeout().connect_once(take, 1600);
             }
             return;
+        case Export::SpaceWebm: {
+            // s013 (M9): the fly-through. Like the snapshot, Space is shown
+            // and allowed to arrive first; then the view films its tour while
+            // a modal progress window keeps the map still.
+            const bool was = in_space();
+            if (!was) show_view(View::Space);
+            auto film = [this, path = file] {
+                const std::string why = m_space.record(path.string(), {}, [this](bool ok, const std::string& why) {
+                    // Off the timer that noticed the end, so the dialog is not
+                    // destroyed from inside its own callback.
+                    Glib::signal_timeout().connect_once([this, ok, why] {
+                        m_recording.reset();
+                        if (!ok && !why.empty()) show_error("Can't make the video", why);
+                    }, 0);
+                });
+                if (!why.empty()) { show_error("Can't make the video", why); return; }
+                m_recording = std::make_unique<RecordDialog>(*this, m_space, path.filename().string());
+                m_recording->present();
+            };
+            if (was) film();
+            else Glib::signal_timeout().connect_once(film, 1600);
+            return;
+        }
     }
     if (auto lg = log::get(log::Area::Io)) lg->error("export '{}': {}", file.string(), err);
     show_error("Can't export the map", err);

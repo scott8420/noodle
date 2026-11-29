@@ -7,9 +7,13 @@
 #   ./build.sh --no-deps  skip the dependency check (just cmake)
 #
 # Deps (Fedora): gtkmm4.0-devel spdlog-devel libepoxy-devel glm-devel
-#                glib2-devel cmake gcc-c++ pkgconf-pkg-config
+#                glib2-devel cmake gcc-c++ pkgconf-pkg-config ffmpeg-free
 #      (Ubuntu): libgtkmm-4.0-dev libspdlog-dev libepoxy-dev libglm-dev
-#                libglib2.0-dev-bin cmake g++ pkg-config
+#                libglib2.0-dev-bin cmake g++ pkg-config ffmpeg
+# ffmpeg is not linked: Noodle runs it to encode the Space fly-through video
+# (File > Export > Space Fly-through, s013). Any ffmpeg on $PATH will do --
+# Fedora's ffmpeg-free or RPM Fusion's ffmpeg; it is checked as a command, so
+# an ffmpeg already installed is left alone.
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -23,6 +27,7 @@ DEPS=(
     "pc:epoxy|libepoxy-devel|libepoxy-dev"
     "hdr:spdlog/spdlog.h|spdlog-devel|libspdlog-dev"
     "hdr:glm/glm.hpp|glm-devel|libglm-dev"
+    "cmd:ffmpeg|ffmpeg-free|ffmpeg"
 )
 
 have() {   # have <kind:name>
@@ -73,4 +78,4 @@ else
 fi
 cmake --build build -j"$(nproc)"
 echo ""
-echo "Built: ./build/noodle  and  ./build/noodle_selftest"
+echo "Built: ./build/noodle, ./build/noodle_selftest, ./build/libs/noodlefmt/noodlefmt_test"

@@ -57,6 +57,12 @@ SpaceView::SpaceView(model::Map& map, model::MapJournal& journal)
 }
 
 SpaceView::~SpaceView() {
+    if (m_rec) {   // s013: closing mid-recording -- stop the encoder, wait for it
+        m_rec->poll.disconnect();
+        m_rec->enc.cancel();
+        if (m_rec->finisher.joinable()) m_rec->finisher.join();
+        m_rec.reset();
+    }
     if (m_tick) remove_tick_callback(m_tick);
     m_hint_timer.disconnect();
     m_editor.unparent();
@@ -92,6 +98,11 @@ void SpaceView::on_gl_unrealize() {
     make_current();
     try { throw_if_error(); } catch (const Glib::Error&) { return; }
     drop_faces();
+    if (m_rec) {   // s013: its target goes with the context
+        if (m_rec->fbo) glDeleteFramebuffers(1, &m_rec->fbo);
+        if (m_rec->tex) glDeleteTextures(1, &m_rec->tex);
+        m_rec->fbo = m_rec->tex = 0;
+    }
     free_gl();
     m_gl_ok = false;
 }
@@ -379,7 +390,12 @@ double SpaceView::born(const Uuid& id) const {
     return sp::bloom_size(glide_t());
 }
 
-double SpaceView::seconds() const { return (g_get_monotonic_time() - m_t0) / 1e6; }
+double SpaceView::seconds() const {
+    // s013: a video's clock is its frame count, so the drift and the pulse
+    // move at the video's pace however long a frame takes to make.
+    if (m_rec) return m_rec->frame / double(std::max(1, m_rec->fps));
+    return (g_get_monotonic_time() - m_t0) / 1e6;
+}
 
 model::Vec3 SpaceView::drawn(const Uuid& id) const {
     const model::Vec3 p = painted(id);

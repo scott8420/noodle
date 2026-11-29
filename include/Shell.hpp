@@ -11,6 +11,7 @@
 #include "OutlineView.hpp"   // s011 (M7): the outline
 #include "BoardView.hpp"     // s011 (M7): the board
 #include "FilterButton.hpp"  // s011 (M7): the header's filter
+#include "RecordDialog.hpp"  // s013 (M9): the fly-through's progress
 
 #include <gtkmm/applicationwindow.h>
 #include <giomm/menu.h>
@@ -109,7 +110,7 @@ private:
     void on_tidy();                              // category: handler: forget the canvas's hand positions (a step)
     // s012 (M8): import / export. An import is a new, unsaved map (like Open);
     // an export writes a file and changes nothing.
-    enum class Export { Opml, Markdown, Csv, CanvasPng, CanvasSvg, CanvasPdf, SpacePng };
+    enum class Export { Opml, Markdown, Csv, CanvasPng, CanvasSvg, CanvasPdf, SpacePng, SpaceWebm };
     void on_import();                            // category: handler: pick a .csv / .opml / .md (asks first if unsaved)
     void on_export(Export what);                 // category: handler: pick a name, then export_to
     bool on_close_request() override;            // category: handler: unsaved changes? ask
@@ -205,6 +206,7 @@ private:
     // The About window: a hide-on-close singleton, built lazily on first open.
     std::unique_ptr<AboutWindow>    m_about;
     std::unique_ptr<ShortcutsDialog> m_shortcuts;   // shortcut registry's GTK consumer (same lifetime stone)
+    std::unique_ptr<RecordDialog>    m_recording;   // s013: up while a fly-through is filmed
 };
 
 }  // namespace noodle

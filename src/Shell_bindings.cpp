@@ -32,6 +32,7 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     add_action("export-canvas-svg", [this] { on_export(Export::CanvasSvg); });
     add_action("export-canvas-pdf", [this] { on_export(Export::CanvasPdf); });
     add_action("export-space-png",  [this] { on_export(Export::SpacePng); });
+    add_action("export-space-webm", [this] { on_export(Export::SpaceWebm); });   // s013 (M9)
     add_action("fit",           [this] {
         if (m_view == View::Space) m_space.fit();
         else if (m_view == View::Canvas) m_canvas.fit();

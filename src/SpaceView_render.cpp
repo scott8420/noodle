@@ -236,7 +236,7 @@ double SpaceView::px_of(double world, const model::Vec3& at) const {
     const auto b = sp::basis(c);
     const auto e = sp::eye(c);
     const double depth = (at.x - e.x) * b.forward.x + (at.y - e.y) * b.forward.y + (at.z - e.z) * b.forward.z;
-    return sp::screen_px(world, depth, kFovY, std::max(get_height(), 1));
+    return sp::screen_px(world, depth, kFovY, view_h());
 }
 
 // Each container's members_shown for this frame, by its sphere's radius on
@@ -326,6 +326,15 @@ bool SpaceView::on_render_gl(const Glib::RefPtr<Gdk::GLContext>&) {
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &screen_fb);
     glGetIntegerv(GL_VIEWPORT, viewport);
 
+    if (m_rec) {
+        // s013: a fly-through is being made: the next frame goes to the
+        // encoder, and the view shows the video as it is made.
+        record_frame();
+        show_recording(screen_fb, viewport);
+        m_camera_moved.emit();
+        if (m_rec && !m_rec->finishing) queue_render();
+        return true;
+    }
     if (m_snap) take_snapshot(screen_fb, viewport);   // s012: offscreen first, then the frame as usual
     draw_scene(screen_fb, viewport);
     glBindVertexArray(m_vao);
@@ -612,7 +621,7 @@ void SpaceView::draw_blocks(const glm::mat4& vp) {
     const auto& c = cam();
     const auto b = sp::basis(c);
     const auto eye = sp::eye(c);
-    const double vh = std::max(get_height(), 1);
+    const double vh = view_h();
     struct Item {
         const model::Idea* idea; model::Vec3 at; double depth; double alpha; sp::Lod lod;
         double grown, bias; bool sel, hov;   // M6

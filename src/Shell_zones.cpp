@@ -258,6 +258,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone: hamburger model
     pictures->append("Canvas Picture (SVG)\u2026", "win.export-canvas-svg");
     pictures->append("Canvas Picture (PDF)\u2026", "win.export-canvas-pdf");
     pictures->append("Space Snapshot (PNG)\u2026", "win.export-space-png");
+    pictures->append("Space Fly-through (WebM)\u2026", "win.export-space-webm");   // s013 (M9)
     exports->append_section(pictures);
     file->append_submenu("Export", exports);
     menu->append_section(file);

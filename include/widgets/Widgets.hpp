@@ -12,6 +12,7 @@
 #include <gtkmm/listview.h>
 #include <gtkmm/menubutton.h>
 #include <gtkmm/overlay.h>
+#include <gtkmm/progressbar.h>
 #include <gtkmm/revealer.h>
 #include <gtkmm/scale.h>
 #include <gtkmm/scrolledwindow.h>
@@ -34,6 +35,7 @@ using ListBox        = Named<Gtk::ListBox>;
 using ListView       = Named<Gtk::ListView>;    // s011: the Outline
 using MenuButton     = Named<Gtk::MenuButton>;
 using Overlay        = Named<Gtk::Overlay>;
+using ProgressBar    = Named<Gtk::ProgressBar>;   // s013: the fly-through's progress
 using Revealer       = Named<Gtk::Revealer>;
 using Scale          = Named<Gtk::Scale>;
 using ScrolledWindow = Named<Gtk::ScrolledWindow>;

@@ -1,7 +1,8 @@
 #pragma once
 // model::io::Json -- map.json, encode and decode in the same file (CANON: a
-// pump is one file, both directions). nlohmann/json stays PRIVATE to the .cpp,
-// so nothing that includes this header inherits it.
+// pump is one file, both directions). s013 (M9): the schema itself lives in
+// libs/noodlefmt (the reader Folio links); this is the thin seam between it
+// and the model's Map, so there is one implementation of the format.
 //
 // Schema (version 1) -- docs/model.md has the annotated example:
 //   { "format": "noodle", "version": 1,
@@ -20,11 +21,16 @@
 
 #include <string>
 
+namespace noodlefmt { struct Map; }
+
 namespace noodle::model::io {
 
 // Pretty-printed (2-space indent, trailing newline): map.json is meant to be
 // readable and diffable.
 std::string to_json(const Map& m);
+// The map as noodlefmt's plain values (what to_json writes): the selftest
+// holds noodlefmt's outline to the model's with it.
+noodlefmt::Map to_format(const Map& m);
 
 struct LoadResult {
     bool        ok = false;

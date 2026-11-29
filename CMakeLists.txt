@@ -38,13 +38,24 @@ add_library(noodle_core STATIC
     # can't drift. GTK-free, so it lives in core and the selftest guards it
     # headless -- a pure test proves no two chords collide.
     src/core/Shortcuts.cpp
+    # s013 (M9): frames in, a WebM out -- ffmpeg as a child process (POSIX only)
+    src/core/Recorder.cpp
     # core/Undo.hpp is the journal (header-only, a template over the app's
     # store). Its own tests use core::Stones, a selftest-only fixture (below).
 )
 target_include_directories(noodle_core PUBLIC include)
+# s013: core::Recorder's writer thread.
+find_package(Threads REQUIRED)
+target_link_libraries(noodle_core PUBLIC Threads::Threads)
 # Vendored nlohmann/json (header-only, MIT), PRIVATE -- an implementation detail
 # of the pump, no consumer inherits the include (CANON: surprise-free build).
 target_include_directories(noodle_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+
+# ── noodlefmt -- M9 (s013): the map format as a library of its own ──────────────
+# Folio links it to read a .noodle (R8.1); model/io/Json.cpp is a thin call into
+# it, so the schema has ONE implementation. Builds standalone too (its own
+# CMakeLists + noodlefmt_test); here it uses Noodle's vendored json.hpp.
+add_subdirectory(libs/noodlefmt)
 
 # ── noodle_model -- M1: the map, its verbs, hops, the file pumps ───────────────
 # GTK-free like noodle_core (RULES: "model/ is GTK-free and selftested"): no
@@ -75,9 +86,12 @@ add_library(noodle_model STATIC
     src/model/io/Csv.cpp
     src/model/io/Opml.cpp
     src/model/io/Markdown.cpp
+    # s013 (M9): the fly-through's camera path
+    src/model/SpaceTour.cpp
 )
 target_include_directories(noodle_model PUBLIC include)
 target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+target_link_libraries(noodle_model PUBLIC noodlefmt)
 
 # ── Headless selftest -- exercises the core and the model with no display ──────
 # core/Stones is the journal's own test fixture (the smallest store that meets
@@ -92,6 +106,8 @@ add_executable(noodle_selftest
     src/selftest_nav.cpp
     src/selftest_outline.cpp
     src/selftest_io.cpp
+    src/selftest_folio.cpp
+    src/selftest_tour.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
@@ -157,6 +173,9 @@ add_executable(noodle
     src/SpaceView_input.cpp
     src/SpaceView_camera.cpp
     src/SpaceView_text.cpp
+    # s013 (M9): the fly-through (frames -> ffmpeg) and its progress window
+    src/SpaceView_record.cpp
+    src/RecordDialog.cpp
     src/SpaceToolbar.cpp
     src/SpaceCrumbs.cpp
     src/SpaceNav.cpp

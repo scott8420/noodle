@@ -40,7 +40,7 @@ model::Camera SpaceView::default_camera(Mode m) {
 }
 
 double SpaceView::aspect() const {
-    return std::max(get_width(), 1) / double(std::max(get_height(), 1));
+    return view_w() / double(view_h());
 }
 
 glm::mat4 SpaceView::view_proj() const {

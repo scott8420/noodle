@@ -16,10 +16,16 @@ fly along threads, and see the rest of your thinking in the distance.
 # build.sh checks the dependencies and installs any that are missing
 # (sudo dnf on Fedora, sudo apt on Ubuntu). By hand, Fedora:
 #   sudo dnf install gtkmm4.0-devel spdlog-devel libepoxy-devel glm-devel glib2-devel cmake gcc-c++ ninja-build
+#   sudo dnf install ffmpeg-free     # run (not linked) to make the Space fly-through video
 ./build.sh
 ./build/noodle_selftest
 ./build/noodle
 ```
+
+## The format, for other programs
+
+`libs/noodlefmt` reads and writes a `.noodle` map on its own (C++20, no GTK) --
+Folio links it. See [libs/noodlefmt/README.md](libs/noodlefmt/README.md).
 
 ## Install
 

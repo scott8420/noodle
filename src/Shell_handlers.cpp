@@ -224,6 +224,7 @@ void Shell::on_export(Export what) {  // handler: pick a name, then export_to
         case Export::CanvasSvg: ext = ".svg";  title = "Export the canvas as a picture (SVG)"; break;
         case Export::CanvasPdf: ext = ".pdf";  title = "Export the canvas as a picture (PDF)"; break;
         case Export::SpacePng:  ext = ".png";  title = "Export a snapshot of the Space view (PNG)"; break;
+        case Export::SpaceWebm: ext = ".webm"; title = "Export a fly-through of the Space view (WebM video)"; break;
     }
     if (m_map.idea_count() == 0) { show_error("Nothing to export", "The map is empty."); return; }
     auto dialog = Gtk::FileDialog::create();
@@ -231,6 +232,7 @@ void Shell::on_export(Export what) {  // handler: pick a name, then export_to
     dialog->set_modal(true);
     std::string name = export_stem();
     if (what == Export::SpacePng) name += " (Space)";
+    if (what == Export::SpaceWebm) name += " (fly-through)";
     dialog->set_initial_name(name + ext);
     if (!m_doc.empty()) dialog->set_initial_folder(Gio::File::create_for_path(m_doc.parent_path().string()));
     const std::string want = ext;

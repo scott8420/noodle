@@ -13,6 +13,8 @@
 //                            fit, the camera tween
 //   SpaceView_text.cpp    -- Pango -> texture cache: each idea's face painted
 //                            with paint::block, uploaded once, redone on change
+//   SpaceView_record.cpp  -- s013 (M9): the fly-through -- the tour's frames
+//                            rendered offscreen, piped to ffmpeg (core::Recorder)
 //
 // The rules it keeps:
 //   * A thin projection (RULES): where things are is model::space (GTK-free,
@@ -51,18 +53,22 @@
 //     gizmo + readout + hop pad, SpaceJump the find popover.
 #include "IdeaEditor.hpp"
 #include "SpaceJump.hpp"
+#include "core/Recorder.hpp"
 #include "model/CanvasGeom.hpp"
 #include "model/Map.hpp"
 #include "model/SpaceGeom.hpp"
 #include "model/SpaceNav.hpp"
+#include "model/SpaceTour.hpp"
 
 #include <epoxy/gl.h>
 #include <glm/mat4x4.hpp>
 #include <gtkmm/glarea.h>
 #include <sigc++/signal.h>
 
+#include <atomic>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -127,6 +133,22 @@ public:
     void snapshot(const std::string& path, double scale,
                   std::function<void(bool, const std::string&)> done);   // category: render
     static constexpr int kSnapMax = 8192;
+
+    // ── s013 (M9): the fly-through ──────────────────────────────────────────
+    // A WebM of the tour (model::space::tour): the overview, the focus and the
+    // ideas nearest it, back out and round. Frames are rendered offscreen at
+    // the video's size, one per GTK frame, and piped to ffmpeg; the view shows
+    // them as they go (letterboxed). The camera, scope and selection are put
+    // back afterwards: a recording changes nothing. Returns "" if it started,
+    // else why not (no ffmpeg, no WebM encoder, no 3D). `done(ok, why)` runs
+    // from the main loop at the end; why = "" when cancelled.
+    struct VideoOptions { int width = 1920, height = 1080, fps = model::space::kTourFps; };
+    std::string record(const std::string& path, const VideoOptions& o,
+                       std::function<void(bool, const std::string&)> done);   // category: record
+    void cancel_recording();                             // category: record: stop, delete the part-made file
+    bool recording() const { return bool(m_rec); }
+    double record_progress() const;                      // category: record: 0..1 (frames made; then encoding)
+    std::string record_status() const;                   // category: record: "Frame 120 of 870" / "Finishing the video..."
     // s010: how strongly ideas, threads and dots glow (the bloom's gain):
     // 0 = off, 1 = the s008 look, 2 = strongest (core::Prefs clamps). Saved by
     // the Shell; NOODLE_GLOW=0 still forces the bloom off whatever this says.
@@ -192,6 +214,14 @@ private:
     void draw_scene(GLint fb, const GLint viewport[4]);  // category: render
     void take_snapshot(GLint screen_fb, const GLint viewport[4]);   // category: render: offscreen, read back, PNG
     model::canvas::Rect screen_box(const model::Uuid& id, const model::Vec3& at) const;   // category: render: an idea's box on screen, px
+    // s013: the size the passes draw for -- the video's while recording, else the widget's.
+    int view_w() const;                                  // category: render
+    int view_h() const;                                  // category: render
+
+    // ── SpaceView_record.cpp ────────────────────────────────────────────────
+    bool record_frame();                                 // category: record: one tour frame -> the encoder (false: none this time)
+    void show_recording(GLint screen_fb, const GLint viewport[4]);   // category: record: the last frame, letterboxed, as the view
+    void end_recording(bool ok, const std::string& why); // category: record: put everything back, say how it went
 
     // ── SpaceView_input.cpp ─────────────────────────────────────────────────
     void build_input();                                  // category: input
@@ -305,6 +335,30 @@ private:
         std::function<void(bool, const std::string&)> done;
     };
     std::optional<Snap>   m_snap;
+
+    // s013: a fly-through being made.
+    struct Rec {
+        std::string                 path;
+        int                         w = 1920, h = 1080, fps = 30;
+        model::space::Tour          tour;
+        int                         frame = 0, frames = 1;
+        core::Recorder              enc;
+        GLuint                      fbo = 0, tex = 0;
+        bool                        gl_failed = false;
+        // Put back afterwards.
+        model::Camera               saved_cam;
+        model::Uuid                 saved_scope;
+        std::vector<model::Uuid>    saved_sel;
+        // The encoder's last seconds run on a thread; the main loop polls.
+        std::thread                 finisher;
+        std::atomic<bool>           finished{false};
+        bool                        finishing = false;
+        bool                        enc_ok = false;
+        std::string                 enc_why;
+        sigc::connection            poll;          // the main loop's check for the end
+        std::function<void(bool, const std::string&)> done;
+    };
+    std::unique_ptr<Rec>  m_rec;
 
     // M6: editing + the hint card.
     IdeaEditor            m_editor;
