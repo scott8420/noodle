@@ -24,6 +24,10 @@
     <file preprocess="xml-stripblanks" alias="noodle-tool-pan-symbolic.svg">icons/scalable/apps/noodle-tool-pan-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="noodle-tool-select-symbolic.svg">icons/scalable/apps/noodle-tool-select-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="noodle-tool-thread-symbolic.svg">icons/scalable/apps/noodle-tool-thread-symbolic.svg</file>
+    <!-- s006: the space toolbar (layout modes, bring to centre). -->
+    <file preprocess="xml-stripblanks" alias="noodle-space-sphere-symbolic.svg">icons/scalable/apps/noodle-space-sphere-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-space-rings-symbolic.svg">icons/scalable/apps/noodle-space-rings-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-space-focus-symbolic.svg">icons/scalable/apps/noodle-space-focus-symbolic.svg</file>
   </gresource>
   <!-- s005: the shipped example map, opened from File > Open Example (read
        straight out of the binary, so it works installed or not). -->

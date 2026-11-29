@@ -13,6 +13,10 @@ Shell::Shell()
       m_undo_button("shell.undo"),
       m_redo_button("shell.redo"),
       m_menu_button("shell.menu_button"),
+      m_view_switch("shell.view_switch", Gtk::Orientation::HORIZONTAL, 0),
+      m_view_canvas("shell.view_canvas"),
+      m_view_space("shell.view_space"),
+      m_views("shell.views"),
       m_overlay("shell.drawers.overlay"),
       m_scrim("shell.drawers.scrim", Gtk::Orientation::VERTICAL),
       m_left_tab("shell.drawers.left_tab"),
@@ -37,7 +41,7 @@ void Shell::build_ui() {
     bind_actions();    // bindings
     rebuild_recents_menu();
     update_title();
-    m_canvas.grab_focus();
+    view_focus();
 
     if (auto lg = log::get(log::Area::Shell))
         lg->info("ready -- {} widget(s) registered", 0);  // dump-registry shows the real count

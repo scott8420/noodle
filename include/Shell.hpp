@@ -4,6 +4,8 @@
 #include "core/Drawers.hpp"  // the edge-drawer stone: which one is open
 #include "CanvasView.hpp"    // s003 (M2): the canvas
 #include "CanvasToolbar.hpp" // s005: the tool strip on it
+#include "SpaceView.hpp"     // s006 (M4): the 3D view
+#include "SpaceToolbar.hpp"  // s006: its tool strip
 
 #include <gtkmm/applicationwindow.h>
 #include <giomm/menu.h>
@@ -53,6 +55,8 @@
 //                                          placed in Shell_zones.cpp (build_shell)
 //   "What do New / Open / Save do?"     -> Shell_handlers.cpp (on_new / on_open / on_save*)
 //                                          + Shell_helpers.cpp (open_bundle / save_to / confirm_discard)
+//   "Where is the 3D view?"            -> SpaceView.hpp (its own split class);
+//                                          the switch is Shell_helpers.cpp (show_view)
 //   "Where does Ctrl+Z go?"             -> Shell_bindings.cpp (the window's undo keys)
 //                                          + Shell_handlers.cpp (on_undo / on_redo)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -114,12 +118,19 @@ private:
     void apply_drawers();                         // category: helper: revealers + scrim from m_drawers
     void refresh_right_drawer();                  // category: helper: the report drawer refreshes on open
     bool focus_is_text() const;                   // category: helper: the keyboard is in a text box (its own Ctrl+Z)
+    // s006: Canvas <-> Space. The selection travels; each view keeps its camera.
+    void show_view(bool space);                   // category: helper: the stack, the toolbars, the header switch
+    std::vector<std::string> view_selection() const;            // category: helper: the shown view's, as store keys
+    void view_apply(const std::vector<std::string>& keys);      // category: helper: hand it to the shown view
+    void view_focus();                            // category: helper: the keyboard to the shown view
 
     // Titlebar: brand logo + undo / redo (start), hamburger (end).
     widgets::Button     m_logo_button;   // frameless brand mark; opens About
     widgets::Button     m_undo_button;
     widgets::Button     m_redo_button;
     widgets::MenuButton m_menu_button;
+    widgets::Box          m_view_switch;   // s006: [Canvas | Space], linked
+    widgets::ToggleButton m_view_canvas, m_view_space;
 
     // Recents state (core data; UI holds it + resolves the path -- the seam).
     // s003: the list is recent MAPS (.noodle folders).
@@ -134,6 +145,11 @@ private:
     model::MapJournal     m_journal{m_map};
     CanvasView            m_canvas{m_map, m_journal};
     CanvasToolbar         m_toolbar{m_canvas};   // s005: floats on the canvas (overlay)
+    SpaceView             m_space{m_map, m_journal};   // s006 (M4)
+    SpaceToolbar          m_space_toolbar{m_space};
+    widgets::Stack        m_views;            // s006: canvas | space, the overlay's base
+    bool                  m_in_space = false;
+    bool                  m_switching = false;   // show_view is setting the header toggles
     std::filesystem::path m_doc;               // the map's bundle; empty = never saved
     bool                  m_dirty = false;     // a step since the last save / open / new
     bool                  m_closing = false;   // the close-request answer was "discard" / saved

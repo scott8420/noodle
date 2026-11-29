@@ -11,6 +11,19 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTKMM REQUIRED gtkmm-4.0)
 find_package(spdlog REQUIRED)
+# s006 (M4): the 3D view. libepoxy loads GL (GTK already uses it); glm is the
+# maths (header-only). Fedora: libepoxy-devel glm-devel.
+# ./build.sh checks for and installs every dependency before it gets here.
+pkg_check_modules(EPOXY epoxy)
+if(NOT EPOXY_FOUND)
+    message(FATAL_ERROR "libepoxy not found. Fedora: sudo dnf install libepoxy-devel   "
+                        "Ubuntu: sudo apt install libepoxy-dev   (or run ./build.sh, which installs it)")
+endif()
+find_path(GLM_INCLUDE_DIR glm/glm.hpp)
+if(NOT GLM_INCLUDE_DIR)
+    message(FATAL_ERROR "glm not found. Fedora: sudo dnf install glm-devel   "
+                        "Ubuntu: sudo apt install libglm-dev   (or run ./build.sh, which installs it)")
+endif()
 
 # ── noodle_core -- the GTK-free core (the model side of the one real seam) ──────
 # No gtkmm on this library's link line, BY DESIGN: a stray UI include under
@@ -50,6 +63,8 @@ add_library(noodle_model STATIC
     src/model/io/Bundle.cpp
     # s005: the maps that ship (the HSV example)
     src/model/Examples.cpp
+    # s006 (M4): the Space view's geometry (positions, ribbons, camera, picking)
+    src/model/SpaceGeom.cpp
 )
 target_include_directories(noodle_model PUBLIC include)
 target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -62,6 +77,7 @@ add_executable(noodle_selftest
     src/selftest_model.cpp
     src/selftest_layout.cpp
     src/selftest_example.cpp
+    src/selftest_space.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
@@ -116,12 +132,21 @@ add_executable(noodle
     src/CanvasView_input.cpp
     # s005: the vertical tool strip on the canvas
     src/CanvasToolbar.cpp
+    # s006: how a block looks, shared by the canvas and the space's billboards
+    src/BlockPaint.cpp
+    # s006 (M4): the 3D view -- a split class (index: include/SpaceView.hpp)
+    src/SpaceView.cpp
+    src/SpaceView_render.cpp
+    src/SpaceView_input.cpp
+    src/SpaceView_camera.cpp
+    src/SpaceView_text.cpp
+    src/SpaceToolbar.cpp
     src/AboutWindow.cpp
     src/ShortcutsDialog.cpp
     src/Registry.cpp
     src/Log.cpp
 )
-target_include_directories(noodle PRIVATE include ${GTKMM_INCLUDE_DIRS})
-target_link_libraries(noodle     PRIVATE ${GTKMM_LIBRARIES} noodle_core noodle_model spdlog::spdlog)
-target_link_directories(noodle   PRIVATE ${GTKMM_LIBRARY_DIRS})
-target_compile_options(noodle    PRIVATE ${GTKMM_CFLAGS_OTHER})
+target_include_directories(noodle PRIVATE include ${GTKMM_INCLUDE_DIRS} ${EPOXY_INCLUDE_DIRS} ${GLM_INCLUDE_DIR})
+target_link_libraries(noodle     PRIVATE ${GTKMM_LIBRARIES} ${EPOXY_LIBRARIES} noodle_core noodle_model spdlog::spdlog)
+target_link_directories(noodle   PRIVATE ${GTKMM_LIBRARY_DIRS} ${EPOXY_LIBRARY_DIRS})
+target_compile_options(noodle    PRIVATE ${GTKMM_CFLAGS_OTHER} ${EPOXY_CFLAGS_OTHER})

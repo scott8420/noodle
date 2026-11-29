@@ -43,6 +43,21 @@ void Shell::build_shell() {  // zone: window, header, canvas + drawers
     m_menu_button.set_icon_name("open-menu-symbolic");
     m_menu_button.set_menu_model(build_menu());
     header->pack_end(m_menu_button);
+
+    // s006: the view switch -- two linked toggles, GNOME's segmented look.
+    // Ctrl+1 / Ctrl+2 and View > Canvas / Space do the same (win.view-*).
+    m_view_switch.add_css_class("linked");
+    m_view_canvas.set_label("Canvas");
+    m_view_canvas.set_tooltip_text("The canvas -- 2D, where you edit  (Ctrl+1)");
+    m_view_space.set_label("Space");
+    m_view_space.set_tooltip_text("Space -- the map in 3D around its focus  (Ctrl+2)");
+    m_view_space.set_group(m_view_canvas);
+    m_view_canvas.set_active(true);
+    m_view_canvas.signal_toggled().connect([this] { if (!m_switching && m_view_canvas.get_active()) show_view(false); });
+    m_view_space.signal_toggled().connect([this] { if (!m_switching && m_view_space.get_active()) show_view(true); });
+    m_view_switch.append(m_view_canvas);
+    m_view_switch.append(m_view_space);
+    header->pack_end(m_view_switch);
     set_titlebar(*header);
 
     // s003: no sidebar, no demo pages -- the canvas is the whole window
@@ -60,7 +75,17 @@ void Shell::build_shell() {  // zone: window, header, canvas + drawers
 // click anywhere else.
 // ─────────────────────────────────────────────────────────────────────────────
 void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
-    m_overlay.set_child(m_canvas);
+    // s006: the base is a stack -- the canvas and the 3D space, one shown.
+    m_views.add(m_canvas, "canvas");
+    m_views.add(m_space, "space");
+    m_views.set_transition_type(Gtk::StackTransitionType::CROSSFADE);
+    m_views.set_transition_duration(180);
+    m_views.set_visible_child("canvas");
+    m_overlay.set_child(m_views);
+    // Fit keeps the map clear of the toolbar (s005 backlog).
+    m_canvas.set_left_inset([this] {
+        return m_toolbar.get_visible() ? m_toolbar.get_margin_start() + m_toolbar.get_width() + 12 : 0;
+    });
     m_overlay.set_hexpand(true);
     m_overlay.set_vexpand(true);
 
@@ -92,6 +117,10 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
             "The <b>toolbar</b> on the left: select, band select, pan, thread, then "
             "shapes -- pick one and click the canvas to place it -- then zoom, fit, tidy. "
             "Keys: <b>V B H T</b>, <b>1</b>-<b>5</b>; <b>Esc</b> goes back to select.\n\n"
+            "<b>Space</b> (top right, or <b>Ctrl+2</b>): the map in 3D around its focus. "
+            "Drag to orbit, right-drag to pan, scroll to come closer; double-click an idea "
+            "to bring it to the centre. The toolbar switches Sphere and Rings. "
+            "<b>Ctrl+1</b> is back to the canvas.\n\n"
             "File \u203a <b>Open Example</b> \u203a HSV Colour Model shows every kind, "
             "weights and containers.\n\n"
                         "Rest the pointer on an idea for its hint card.\n\n"
@@ -160,6 +189,8 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
     m_overlay.add_overlay(m_left_tab);
     m_overlay.add_overlay(m_right_tab);
     m_overlay.add_overlay(m_toolbar);      // s005: under the drawers, so an open drawer covers it
+    m_overlay.add_overlay(m_space_toolbar);   // s006: shown instead of the canvas's in Space
+    m_space_toolbar.set_visible(false);
     m_overlay.add_overlay(m_left_drawer);
     m_overlay.add_overlay(m_right_drawer);
 }
@@ -188,6 +219,8 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone: hamburger model
     menu->append_section(m_edit_menu);
 
     auto view = Gio::Menu::create();
+    view->append("Canvas", "win.view-canvas");   // s006
+    view->append("Space", "win.view-space");
     view->append("Fit Map", "win.fit");
     view->append("Tidy Canvas", "win.tidy");
     view->append("Hints drawer", "win.toggle-left-drawer");

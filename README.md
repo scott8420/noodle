@@ -13,8 +13,9 @@ fly along threads, and see the rest of your thinking in the distance.
 ## Build
 
 ```bash
-# Fedora
-sudo dnf install gtkmm4.0-devel spdlog-devel libepoxy-devel glm-devel cmake gcc-c++ ninja-build
+# build.sh checks the dependencies and installs any that are missing
+# (sudo dnf on Fedora, sudo apt on Ubuntu). By hand, Fedora:
+#   sudo dnf install gtkmm4.0-devel spdlog-devel libepoxy-devel glm-devel glib2-devel cmake gcc-c++ ninja-build
 ./build.sh
 ./build/noodle_selftest
 ./build/noodle

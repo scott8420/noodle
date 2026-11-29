@@ -186,6 +186,7 @@ void Shell::after_replace() {  // helper
     m_journal.clear();
     m_dirty = false;
     m_canvas.map_replaced();
+    m_space.map_replaced();
     update_undo_ui();
     update_title();
 }
@@ -271,7 +272,7 @@ void Shell::apply_drawers() {  // helper: revealers + scrim from m_drawers
     m_left_drawer.set_reveal_child(m_drawers.is_open(Side::Left));
     m_right_drawer.set_reveal_child(m_drawers.is_open(Side::Right));
     m_scrim.set_visible(m_drawers.scrim());
-    if (!m_drawers.scrim()) m_canvas.grab_focus();
+    if (!m_drawers.scrim()) view_focus();
     if (auto lg = log::get(log::Area::Shell))
         lg->info("drawers: {}", m_drawers.is_open(Side::Left)  ? "left open"
                               : m_drawers.is_open(Side::Right) ? "right open" : "closed");
@@ -284,6 +285,41 @@ void Shell::refresh_right_drawer() {  // helper: the report drawer refreshes on 
         std::to_string(m_map.thread_count()) + "</b>\n"
         "Recent maps: <b>" + std::to_string(m_recents.size()) + "</b>\n\n"
         "Later: the map's stats (cores, deepest shell, orphans).");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// s006 -- Canvas <-> Space. One map, two views (R5.1): the stack shows one,
+// its toolbar floats, the header's toggles agree. The selection travels with
+// you (as store keys, the journal's own form); each view keeps its camera.
+// ─────────────────────────────────────────────────────────────────────────────
+void Shell::show_view(bool space) {  // helper
+    if (space != m_in_space) {
+        const auto keys = view_selection();
+        m_in_space = space;
+        view_apply(keys);
+        m_views.set_visible_child(space ? "space" : "canvas");
+        m_toolbar.set_visible(!space);
+        m_space_toolbar.set_visible(space);
+        if (auto lg = log::get(log::Area::Shell)) lg->info("view: {}", space ? "space" : "canvas");
+    }
+    m_switching = true;
+    (space ? m_view_space : m_view_canvas).set_active(true);
+    m_switching = false;
+    view_focus();
+}
+
+std::vector<std::string> Shell::view_selection() const {  // helper
+    return m_in_space ? m_space.selection_keys() : m_canvas.selection_keys();
+}
+
+void Shell::view_apply(const std::vector<std::string>& keys) {  // helper
+    if (m_in_space) m_space.apply_keys(keys);
+    else m_canvas.apply_keys(keys);
+}
+
+void Shell::view_focus() {  // helper
+    if (m_in_space) m_space.grab_focus();
+    else m_canvas.grab_focus();
 }
 
 }  // namespace noodle

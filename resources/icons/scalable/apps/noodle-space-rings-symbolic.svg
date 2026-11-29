@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- s006 space toolbar: Rings layout (rings stacked by hop). -->
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <ellipse cx="8" cy="3.6" rx="2.6" ry="1.1"/>
+    <ellipse cx="8" cy="8" rx="4.6" ry="1.7"/>
+    <ellipse cx="8" cy="12.6" rx="6.8" ry="2.3"/>
+  </g>
+  <circle fill="currentColor" cx="8" cy="3.6" r="1"/>
+</svg>

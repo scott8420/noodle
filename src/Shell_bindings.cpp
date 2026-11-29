@@ -23,7 +23,9 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     add_action("save-as",       sigc::mem_fun(*this, &Shell::on_save_as));
     add_action("tidy",          sigc::mem_fun(*this, &Shell::on_tidy));
     add_action("open-example",  sigc::mem_fun(*this, &Shell::on_open_example));
-    add_action("fit",           [this] { m_canvas.fit(); });
+    add_action("fit",           [this] { if (m_in_space) m_space.fit(); else m_canvas.fit(); });
+    add_action("view-canvas",   [this] { show_view(false); });   // s006
+    add_action("view-space",    [this] { show_view(true); });
     add_action("dump-registry", sigc::mem_fun(*this, &Shell::on_dump_registry));
     add_action("about",         sigc::mem_fun(*this, &Shell::on_about));
     add_action("shortcuts",     sigc::mem_fun(*this, &Shell::on_shortcuts));
@@ -64,8 +66,10 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     // change; every write redraws the canvas. A journal change after the last
     // save is what "unsaved" means.
     m_map.set_door([this] { return m_journal.open(); });
-    m_map.set_on_change([this] { m_canvas.map_changed(); });
-    m_journal.set_selection_source([this] { return m_canvas.selection_keys(); });
+    m_map.set_on_change([this] { m_canvas.map_changed(); m_space.map_changed(); });
+    m_journal.set_selection_source([this] { return view_selection(); });
+    // s006: a new focus in Space (navigation, not a step) re-forms the canvas too.
+    m_space.signal_focus_changed().connect([this] { m_canvas.map_changed(); });
     m_journal.set_on_change([this] {
         update_undo_ui();
         if (m_journal.size() > 0 && !m_dirty) { m_dirty = true; update_title(); }

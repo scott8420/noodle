@@ -1,0 +1,34 @@
+#pragma once
+// SpaceToolbar -- the Space view's tool strip (s006), the canvas toolbar's
+// sibling: the same OSD card on the left edge, the same look.
+//
+//   layout  Sphere (S) . Rings (R)                     -- one radio group
+//   view    Bring to centre (Enter) . Zoom in (+) . Zoom out (-) . Fit (Home)
+//
+// No tools: in M4 the left button always orbits (the canvas's Pan tool, in
+// 3D) and a click always selects -- there is nothing to move or draw yet.
+// The view owns the mode; this strip mirrors it (signal_mode_changed).
+#include "widgets/Widgets.hpp"
+#include "SpaceView.hpp"
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace noodle {
+
+class SpaceToolbar : public widgets::Box {
+public:
+    explicit SpaceToolbar(SpaceView& space);
+
+private:
+    void add_button(const char* name, const char* icon, const char* tip, std::function<void()> on_click);
+    void sync();
+
+    SpaceView&                                    m_space;
+    widgets::ToggleButton                         m_sphere, m_rings;
+    std::vector<std::unique_ptr<widgets::Button>> m_buttons;
+    bool                                          m_syncing = false;
+};
+
+}  // namespace noodle

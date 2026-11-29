@@ -70,14 +70,14 @@ void Shell::on_about() {  // handler: open the About window (dialog-lifetime exe
 void Shell::on_undo() {  // handler: take the last step back
     const auto r = m_journal.undo();
     if (!r.done) return;
-    m_canvas.apply_keys(r.selection);
+    view_apply(r.selection);
     if (auto lg = log::get(log::Area::Shell)) lg->info("undo: {}", r.label);
 }
 
 void Shell::on_redo() {  // handler: put the undone step back
     const auto r = m_journal.redo();
     if (!r.done) return;
-    m_canvas.apply_keys(r.selection);
+    view_apply(r.selection);
     if (auto lg = log::get(log::Area::Shell)) lg->info("redo: {}", r.label);
 }
 

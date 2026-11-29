@@ -1,0 +1,94 @@
+#include "SpaceView.hpp"
+#include "BlockPaint.hpp"
+
+#include <cairomm/surface.h>
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+// SpaceView_text.cpp -- Pango -> texture cache (index: SpaceView.hpp).
+//
+// Each idea's face is the canvas's own block (paint::block: shape, kind
+// colour, title), painted once into an image at 2x and uploaded as a
+// billboard texture. It is painted again only when what it shows changes
+// (title, kind, shape, colour, selected, hovered) -- face_key() is that list.
+// Called from on_render only: the GL context is current there.
+
+namespace noodle {
+
+namespace {
+constexpr double kPxPerUnit = 100;   // same as SpaceView.cpp: canvas px -> world units
+constexpr double kScale = 2;         // texture px per canvas px (crisp up close)
+constexpr double kMargin = 8;        // canvas px around the block: room for the halo
+}
+
+std::string SpaceView::face_key(const model::Idea& i) const {
+    std::string k = i.title + "|" + std::string(model::kind_name(i.kind)) + "|" +
+                    std::string(model::shape_name(i.shape)) + "|";
+    if (i.colour) k += std::to_string(i.colour->r) + "," + std::to_string(i.colour->g) + "," + std::to_string(i.colour->b);
+    if (std::find(m_sel.begin(), m_sel.end(), i.id) != m_sel.end()) k += "|sel";
+    if (m_hover == i.id) k += "|hov";
+    return k;
+}
+
+const SpaceView::Face& SpaceView::face(const model::Idea& i, bool label) {
+    auto& cache = label ? m_labels : m_faces;
+    Face& f = cache[i.id];
+    const std::string key = face_key(i);
+    if (f.tex && f.key == key) return f;
+
+    auto lay = create_pango_layout(i.title.empty() ? Glib::ustring("Untitled") : Glib::ustring(i.title));
+    paint::style_title(lay, i);
+    const auto sz = paint::block_size(lay, i.shape);
+    const double cw = sz.w + 2 * kMargin, ch = sz.h + 2 * kMargin;
+    const int pw = std::max(1, int(std::ceil(cw * kScale))), ph = std::max(1, int(std::ceil(ch * kScale)));
+
+    auto surf = Cairo::ImageSurface::create(Cairo::Surface::Format::ARGB32, pw, ph);
+    {
+        auto cr = Cairo::Context::create(surf);
+        cr->scale(kScale, kScale);
+        paint::BlockLook look;
+        look.selected = key.find("|sel") != std::string::npos;
+        look.hovered = key.ends_with("|hov");
+        look.line = 1.2;
+        paint::block(cr, i, {kMargin, kMargin, sz.w, sz.h}, lay, look);
+    }
+    surf->flush();
+
+    // Cairo is premultiplied BGRA in memory (little-endian ARGB32); GL wants
+    // RGBA -- swap R and B, keep it premultiplied (the blend is ONE, 1 - a).
+    std::vector<unsigned char> px(std::size_t(pw) * ph * 4);
+    const unsigned char* src = surf->get_data();
+    const int stride = surf->get_stride();
+    for (int y = 0; y < ph; ++y)
+        for (int x = 0; x < pw; ++x) {
+            const unsigned char* s = src + y * stride + x * 4;
+            unsigned char* d = px.data() + (std::size_t(y) * pw + x) * 4;
+            d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = s[3];
+        }
+
+    if (!f.tex) glGenTextures(1, &f.tex);
+    glBindTexture(GL_TEXTURE_2D, f.tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, pw, ph, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    f.key = key;
+    f.w = cw / kPxPerUnit;
+    f.h = ch / kPxPerUnit;
+    return f;
+}
+
+void SpaceView::drop_faces() {
+    for (auto* cache : {&m_faces, &m_labels}) {
+        for (auto& [id, f] : *cache)
+            if (f.tex) glDeleteTextures(1, &f.tex);
+        cache->clear();
+    }
+}
+
+}  // namespace noodle

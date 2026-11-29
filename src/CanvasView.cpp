@@ -1,4 +1,5 @@
 #include "CanvasView.hpp"
+#include "BlockPaint.hpp"
 #include "Log.hpp"
 #include "model/Verbs.hpp"
 
@@ -134,26 +135,10 @@ const cv::Scene& CanvasView::painted() {
     return *m_between;
 }
 
-namespace {
-const char* font_for(model::Kind k) {
-    switch (k) {
-        case model::Kind::Core:          return "Sans Bold 12";
-        case model::Kind::Embellishment: return "Sans 9.5";
-        case model::Kind::Container:     return "Sans Bold 11";
-        default:                         return "Sans 10.5";
-    }
-}
-constexpr int kWrap = 168;   // px: a block's text column
-}  // namespace
 
 Glib::RefPtr<Pango::Layout> CanvasView::title_layout(const model::Idea& i) {
     auto lay = create_pango_layout(i.title.empty() ? Glib::ustring("Untitled") : Glib::ustring(i.title));
-    lay->set_font_description(Pango::FontDescription(font_for(i.kind)));
-    lay->set_width(kWrap * PANGO_SCALE);
-    lay->set_wrap(Pango::WrapMode::WORD_CHAR);
-    lay->set_alignment(Pango::Alignment::CENTER);
-    lay->set_height(-4);   // at most four lines, then an ellipsis
-    lay->set_ellipsize(Pango::EllipsizeMode::END);
+    paint::style_title(lay, i);
     return lay;
 }
 
@@ -161,26 +146,7 @@ cv::Size CanvasView::measure(const model::Idea& i) {
     const std::string key = std::string(model::shape_name(i.shape)) + "|" +
                             std::string(model::kind_name(i.kind)) + "|" + i.title;
     if (auto it = m_sizes.find(key); it != m_sizes.end()) return it->second;
-    int w = 0, h = 0;
-    auto lay = title_layout(i);
-    lay->get_pixel_size(w, h);
-    // The layout's logical width is the wrap width when it wraps; use ink.
-    Pango::Rectangle ink, logical;
-    lay->get_pixel_extents(ink, logical);
-    w = std::min(w, std::max(ink.get_width(), 1) + 2);
-    cv::Size s;
-    switch (i.shape) {
-        case model::Shape::Rect:    s = {w + 26.0, h + 16.0}; break;
-        case model::Shape::Cloud:   s = {w + 52.0, h + 38.0}; break;
-        case model::Shape::Globe: {
-            const double d = std::max(w + 30.0, h + 30.0) * 1.04;
-            s = {d, d};
-            break;
-        }
-        default:                    s = {w + 32.0, h + 20.0}; break;
-    }
-    s.w = std::max(s.w, 72.0);
-    s.h = std::max(s.h, 34.0);
+    const cv::Size s = paint::block_size(title_layout(i), i.shape);
     m_sizes[key] = s;
     return s;
 }
@@ -261,9 +227,12 @@ void CanvasView::fit() {
         x0 = std::min(x0, b.x); y0 = std::min(y0, b.y);
         x1 = std::max(x1, b.x + b.w); y1 = std::max(y1, b.y + b.h);
     }
-    const double W = std::max(get_width(), 200), H = std::max(get_height(), 200);
+    // s006: the toolbar floats over the left edge -- fit into what is left,
+    // and centre there (the camera's target is the WINDOW's centre).
+    const double inset = m_left_inset ? std::clamp(m_left_inset(), 0, std::max(get_width() - 200, 0)) : 0;
+    const double W = std::max(get_width() - inset, 200.0), H = std::max(get_height(), 200);
     const double z = std::clamp(std::min(W / (x1 - x0 + 120), H / (y1 - y0 + 120)), 0.15, 1.5);
-    cam.target = {(x0 + x1) / 2, (y0 + y1) / 2, 0};
+    cam.target = {(x0 + x1) / 2 - inset / 2 / z, (y0 + y1) / 2, 0};
     cam.distance = 10.0 / z;
     queue_draw();
 }

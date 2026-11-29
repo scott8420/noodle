@@ -159,6 +159,18 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Mouse", "", {}, "Ctrl+scroll, pinch", "Zoom"},
         {"Mouse", "", {}, "Rest on an idea", "Its hint card: notes, threads, container"},
 
+        // ── Space (s006) ──────────────────────────────────────────────────────
+        // Doc-only: the 3D view hears these itself (SpaceView_input.cpp).
+        {"Space", "", {}, "Drag", "Orbit the focus"},
+        {"Space", "", {}, "Right / middle drag", "Pan"},
+        {"Space", "", {}, "Scroll  /  +  /  -", "Closer / farther"},
+        {"Space", "", {}, "Click  (Ctrl / Shift: add)", "Select"},
+        {"Space", "", {}, "Double-click an idea  /  Enter", "Bring it to the centre: the map re-forms around it"},
+        {"Space", "", {}, "Double-click empty  /  Home", "Fit the map"},
+        {"Space", "", {}, "Arrows  (Shift: further)", "Orbit"},
+        {"Space", "", {}, "S  /  R", "Sphere  /  Rings"},
+        {"Space", "", {}, "Esc", "Clear the selection"},
+
         // ── Tools (s005) ──────────────────────────────────────────────────────
         // Doc-only: the canvas hears these (CanvasView_input.cpp); the toolbar
         // on the canvas's left edge shows which tool is on.
@@ -169,6 +181,10 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Tools", "", {}, "1  /  2  /  3", "Place a core / part / embellishment with the next click"},
         {"Tools", "", {}, "4  /  5", "Place a cloud / container with the next click"},
         {"Tools", "", {}, "Esc", "Back to Select"},
+
+        // ── View (s006) ───────────────────────────────────────────────────────
+        {"View", "win.view-canvas", {"<Ctrl>1"}, "", "The canvas (2D)"},
+        {"View", "win.view-space",  {"<Ctrl>2"}, "", "Space (3D)"},
 
     };
     return kReg;

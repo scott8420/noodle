@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- s006 space toolbar: bring the selected idea to the centre (the wormhole). -->
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <circle cx="8" cy="8" r="4.2"/>
+    <path d="M8 0.6v3M8 12.4v3M0.6 8h3M12.4 8h3"/>
+  </g>
+  <circle fill="currentColor" cx="8" cy="8" r="2"/>
+</svg>

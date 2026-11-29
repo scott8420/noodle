@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 namespace noodle::log {
 
-enum class Area { App, Shell, Registry, Recents, Io };
+enum class Area { App, Shell, Registry, Recents, Io, Space };   // s006: Space = the GL view
 
 // The logger for an area (may be null before init()/after shutdown -- callers
 // guard with `if (auto lg = log::get(area))`).

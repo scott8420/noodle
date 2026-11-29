@@ -30,6 +30,7 @@
 #include <pangomm/layout.h>
 #include <sigc++/signal.h>
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -63,6 +64,9 @@ public:
     void fit();                                          // category: camera: everything in view (Home)
     void reset_zoom();                                   // category: camera: 1:1 (Ctrl+0)
     void zoom_step(double factor);                       // category: camera: about the centre (toolbar)
+    // s006: what covers the canvas's left edge (the toolbar) -- fit centres
+    // the map in what is left. px, asked at each fit; null = nothing.
+    void set_left_inset(std::function<int()> f) { m_left_inset = std::move(f); }
 
     // s005 -- the tool the left button uses (the toolbar and keys set it).
     //   Select  the s003 gestures: click / drag an idea, band on empty, Shift: thread
@@ -181,6 +185,7 @@ private:
     Stamp                m_stamp;
     sigc::signal<void()> m_tool_changed;
     model::Uuid          m_place_in;               // Place: the container the click is in
+    std::function<int()> m_left_inset;             // s006: fit keeps clear of the toolbar
 
     // The edit popover.
     Gtk::Popover  m_editor;

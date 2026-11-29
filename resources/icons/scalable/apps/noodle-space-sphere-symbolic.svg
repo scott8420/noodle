@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- s006 space toolbar: Sphere layout. currentColor so GTK recolours it (symbolic). -->
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <circle cx="8" cy="8" r="6.6"/>
+    <ellipse cx="8" cy="8" rx="6.6" ry="2.4"/>
+    <ellipse cx="8" cy="8" rx="2.6" ry="6.6"/>
+  </g>
+  <circle fill="currentColor" cx="8" cy="8" r="1.6"/>
+</svg>
