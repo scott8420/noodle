@@ -206,6 +206,9 @@ void Shell::after_replace() {  // helper
     m_dirty = false;
     m_canvas.map_replaced();
     m_space.map_replaced();
+    m_outline.map_replaced();   // s011
+    m_board.map_replaced();
+    m_filter.sync();
     update_undo_ui();
     update_title();
 }
@@ -311,36 +314,86 @@ void Shell::refresh_right_drawer() {  // helper: the report drawer refreshes on 
 // its toolbar floats, the header's toggles agree. The selection travels with
 // you (as store keys, the journal's own form); each view keeps its camera.
 // ─────────────────────────────────────────────────────────────────────────────
-void Shell::show_view(bool space) {  // helper
-    if (space != m_in_space) {
+void Shell::show_view(View v) {  // helper
+    static const char* const kNames[] = {"canvas", "space", "outline", "board"};
+    if (v != m_view) {
         const auto keys = view_selection();
-        m_in_space = space;
+        m_view = v;
+        m_outline.set_active(v == View::Outline);   // s011: a hidden list does not rebuild
+        m_board.set_active(v == View::Board);
         view_apply(keys);
-        m_views.set_visible_child(space ? "space" : "canvas");
-        m_toolbar.set_visible(!space);
-        m_space_toolbar.set_visible(space);
-        m_space_crumbs.set_active(space);
-        m_space_nav.set_visible(space);       // s009
-        if (auto lg = log::get(log::Area::Shell)) lg->info("view: {}", space ? "space" : "canvas");
+        m_views.set_visible_child(kNames[int(v)]);
+        m_toolbar.set_visible(v == View::Canvas);
+        m_space_toolbar.set_visible(v == View::Space);
+        m_space_crumbs.set_active(v == View::Space);
+        m_space_nav.set_visible(v == View::Space);       // s009
+        sync_filter();
+        if (auto lg = log::get(log::Area::Shell)) lg->info("view: {}", kNames[int(v)]);
     }
     m_switching = true;
-    (space ? m_view_space : m_view_canvas).set_active(true);
+    (v == View::Space ? m_view_space : v == View::Outline ? m_view_outline : v == View::Board ? m_view_board : m_view_canvas)
+        .set_active(true);
     m_switching = false;
     view_focus();
 }
 
+IdeaListView* Shell::list_view() const {  // helper
+    if (m_view == View::Outline) return const_cast<OutlineView*>(&m_outline);
+    if (m_view == View::Board) return const_cast<BoardView*>(&m_board);
+    return nullptr;
+}
+
 std::vector<std::string> Shell::view_selection() const {  // helper
-    return m_in_space ? m_space.selection_keys() : m_canvas.selection_keys();
+    if (auto* l = list_view()) return l->selection_keys();
+    return in_space() ? m_space.selection_keys() : m_canvas.selection_keys();
 }
 
 void Shell::view_apply(const std::vector<std::string>& keys) {  // helper
-    if (m_in_space) m_space.apply_keys(keys);
+    if (auto* l = list_view()) l->apply_keys(keys);
+    else if (in_space()) m_space.apply_keys(keys);
     else m_canvas.apply_keys(keys);
 }
 
 void Shell::view_focus() {  // helper
-    if (m_in_space) m_space.grab_focus();
+    if (auto* l = list_view()) l->grab_list_focus();
+    else if (in_space()) m_space.grab_focus();
     else m_canvas.grab_focus();
+}
+
+// s011 (M7): the filter button edits the SHOWN view's filter. Space's view id
+// follows its mode (Sphere and Rings keep their own, as their cameras do).
+void Shell::sync_filter() {  // helper
+    switch (m_view) {
+        case View::Canvas:  m_filter.set_view(model::views::kCanvas, "canvas"); break;
+        case View::Space:
+            m_filter.set_view(model::space::view_of(m_space.mode()),
+                              m_space.mode() == model::space::Mode::Rings ? "rings" : "sphere");
+            break;
+        case View::Outline: m_filter.set_view(model::views::kOutline, "outline"); break;
+        case View::Board:   m_filter.set_view(model::views::kBoard, "board"); break;
+    }
+}
+
+// A filter is not a write through the journal (model.md: navigation-like), so
+// the map's on_change does not fire: tell every view, as a write would.
+void Shell::filter_changed() {  // helper
+    m_canvas.map_changed();
+    m_space.map_changed();
+    m_outline.map_changed();
+    m_board.map_changed();
+    m_filter.sync();
+}
+
+// Enter in the Outline / Board: that idea becomes the focus everywhere -- the
+// same navigation as Space's Enter (not a step). The Space view owns the
+// wormhole, so it makes the change; the rest re-read.
+void Shell::refocus_from_list(const model::Uuid& id) {  // helper
+    if (id.empty() || id == m_map.focus()) return;
+    m_space.refocus(id);
+    m_canvas.map_changed();
+    m_outline.map_changed();
+    m_board.map_changed();
+    if (auto lg = log::get(log::Area::Shell)) lg->info("focus from the list: {}", id);
 }
 
 }  // namespace noodle

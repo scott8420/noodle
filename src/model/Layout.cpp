@@ -115,6 +115,56 @@ Uuid Layout::pick_focus(const Ctx& c, const Scope& s, const std::vector<Uuid>& a
     return best;
 }
 
+// Connected clusters, each in creation order, clusters by their first member.
+std::vector<std::vector<Uuid>> Layout::components(const Scope& s) {
+    std::map<Uuid, int> idx;
+    for (std::size_t k = 0; k < s.nodes.size(); ++k) idx[s.nodes[k]] = static_cast<int>(k);
+    std::set<Uuid> seen;
+    std::vector<std::vector<Uuid>> comps;
+    for (const Uuid& n : s.nodes) {
+        if (seen.contains(n)) continue;
+        std::vector<Uuid> comp;
+        std::deque<Uuid> q{n};
+        seen.insert(n);
+        while (!q.empty()) {
+            const Uuid at = q.front();
+            q.pop_front();
+            comp.push_back(at);
+            if (auto it = s.adj.find(at); it != s.adj.end())
+                for (const auto& [x, w] : it->second) if (seen.insert(x).second) q.push_back(x);
+        }
+        std::sort(comp.begin(), comp.end(), [&](const Uuid& a, const Uuid& b) { return idx[a] < idx[b]; });
+        comps.push_back(std::move(comp));
+    }
+    return comps;
+}
+
+// s011: the levels, their lifted threads, focus and clusters -- no positions.
+Layout::Graph Layout::graph(const Map& m, const ViewId& view, const Uuid& focus) {
+    Options o;
+    o.view = view;
+    o.focus = focus;
+    Ctx c{m, o, {}, {}};
+    build_scopes(c);
+    Graph g;
+    g.scope_of = c.scope_of;
+    for (const auto& [id, s] : c.scopes) {
+        Level& l = g.levels[id];
+        l.nodes = s.nodes;
+        l.adj = s.adj;
+        if (s.nodes.empty()) continue;
+        l.focus = pick_focus(c, s, s.nodes);
+        auto comps = components(s);
+        const auto mine = std::find_if(comps.begin(), comps.end(), [&](const std::vector<Uuid>& v) {
+            return std::find(v.begin(), v.end(), l.focus) != v.end();
+        });
+        if (mine != comps.end() && mine != comps.begin()) std::rotate(comps.begin(), mine, mine + 1);
+        for (const auto& comp : comps) l.roots.push_back(comp == comps.front() ? l.focus : pick_focus(c, s, comp));
+        l.comps = std::move(comps);
+    }
+    return g;
+}
+
 Layout::Result Layout::run(const Map& m, const Options& o) {
     Ctx c{m, o, {}, {}};
     build_scopes(c);

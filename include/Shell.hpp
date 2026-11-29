@@ -8,6 +8,9 @@
 #include "SpaceToolbar.hpp"  // s006: its tool strip
 #include "SpaceCrumbs.hpp"   // s007 (M5): its breadcrumb
 #include "SpaceNav.hpp"      // s009: gizmo + where-you-are + hop pad
+#include "OutlineView.hpp"   // s011 (M7): the outline
+#include "BoardView.hpp"     // s011 (M7): the board
+#include "FilterButton.hpp"  // s011 (M7): the header's filter
 
 #include <gtkmm/applicationwindow.h>
 #include <giomm/menu.h>
@@ -59,6 +62,9 @@
 //                                          + Shell_helpers.cpp (open_bundle / save_to / confirm_discard)
 //   "Where is the 3D view?"            -> SpaceView.hpp (its own split class);
 //                                          the switch is Shell_helpers.cpp (show_view)
+//   "Where are the Outline / Board?"    -> IdeaListView.hpp (their shared half),
+//                                          OutlineView.hpp, BoardView.hpp
+//   "Where is the filter?"             -> FilterButton.hpp; Shell_helpers.cpp (sync_filter)
 //   "Where does Ctrl+Z go?"             -> Shell_bindings.cpp (the window's undo keys)
 //                                          + Shell_handlers.cpp (on_undo / on_redo)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -122,7 +128,14 @@ private:
     void refresh_right_drawer();                  // category: helper: the report drawer refreshes on open
     bool focus_is_text() const;                   // category: helper: the keyboard is in a text box (its own Ctrl+Z)
     // s006: Canvas <-> Space. The selection travels; each view keeps its camera.
-    void show_view(bool space);                   // category: helper: the stack, the toolbars, the header switch
+    // s011: four views. One shows; the stack, the toolbars, the header switch agree.
+    enum class View { Canvas, Space, Outline, Board };
+    void show_view(View v);                       // category: helper: the stack, the toolbars, the header switch
+    bool in_space() const { return m_view == View::Space; }
+    IdeaListView* list_view() const;              // category: helper: the Outline / Board showing, else null
+    void sync_filter();                           // category: helper: the filter button follows the shown view
+    void filter_changed();                        // category: helper: a filter changed -- every view re-reads
+    void refocus_from_list(const model::Uuid& id);   // category: helper: Enter in the Outline / Board
     std::vector<std::string> view_selection() const;            // category: helper: the shown view's, as store keys
     void view_apply(const std::vector<std::string>& keys);      // category: helper: hand it to the shown view
     void view_focus();                            // category: helper: the keyboard to the shown view
@@ -134,6 +147,7 @@ private:
     widgets::MenuButton m_menu_button;
     widgets::Box          m_view_switch;   // s006: [Canvas | Space], linked
     widgets::ToggleButton m_view_canvas, m_view_space;
+    widgets::ToggleButton m_view_outline, m_view_board;   // s011
 
     // Recents state (core data; UI holds it + resolves the path -- the seam).
     // s003: the list is recent MAPS (.noodle folders).
@@ -154,8 +168,11 @@ private:
     SpaceToolbar          m_space_toolbar{m_space};
     SpaceCrumbs           m_space_crumbs{m_space, m_map};   // s007 (M5): inside a container
     SpaceNav              m_space_nav{m_space, m_map};      // s009: bottom right, only in Space
-    widgets::Stack        m_views;            // s006: canvas | space, the overlay's base
-    bool                  m_in_space = false;
+    OutlineView           m_outline{m_map, m_journal};   // s011 (M7)
+    BoardView             m_board{m_map, m_journal};     // s011 (M7)
+    FilterButton          m_filter{m_map};               // s011 (M7): the header's funnel
+    widgets::Stack        m_views;            // s006: canvas | space | outline | board, the overlay's base
+    View                  m_view = View::Canvas;
     bool                  m_switching = false;   // show_view is setting the header toggles
     std::filesystem::path m_doc;               // the map's bundle; empty = never saved
     bool                  m_dirty = false;     // a step since the last save / open / new

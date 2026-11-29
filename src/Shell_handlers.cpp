@@ -149,8 +149,8 @@ void Shell::on_open_example() {  // handler
 }
 
 void Shell::on_tidy() {  // handler: canvas -- forget the hand positions (one step), settle; Space -- settle into orbit (s008, not a step)
-    if (m_in_space) m_space.tidy();
-    else m_canvas.tidy();
+    if (in_space()) m_space.tidy();
+    else if (m_view == View::Canvas) m_canvas.tidy();   // s011: the Outline / Board have nothing to tidy
 }
 
 bool Shell::on_close_request() {  // handler: the window's X / Ctrl+Q

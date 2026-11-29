@@ -68,6 +68,8 @@ add_library(noodle_model STATIC
     src/model/SpaceGeom.cpp
     src/model/SpaceWow.cpp
     src/model/SpaceNav.cpp
+    # s011 (M7): the Outline / Board order and the filter presets
+    src/model/Outline.cpp
 )
 target_include_directories(noodle_model PUBLIC include)
 target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -83,6 +85,7 @@ add_executable(noodle_selftest
     src/selftest_space.cpp
     src/selftest_wow.cpp
     src/selftest_nav.cpp
+    src/selftest_outline.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
@@ -151,6 +154,11 @@ add_executable(noodle
     src/SpaceCrumbs.cpp
     src/SpaceNav.cpp
     src/SpaceJump.cpp
+    # s011 (M7): the Outline and Board views (a shared base) and the filter popover
+    src/IdeaListView.cpp
+    src/OutlineView.cpp
+    src/BoardView.cpp
+    src/FilterButton.cpp
     src/AboutWindow.cpp
     src/ShortcutsDialog.cpp
     src/Registry.cpp

@@ -52,12 +52,29 @@ void Shell::build_shell() {  // zone: window, header, canvas + drawers
     m_view_space.set_label("Space");
     m_view_space.set_tooltip_text("Space -- the map in 3D around its focus  (Ctrl+2)");
     m_view_space.set_group(m_view_canvas);
+    // s011 (M7): the Outline and the Board join the switch.
+    m_view_outline.set_label("Outline");
+    m_view_outline.set_tooltip_text("Outline -- the map as a list, read out from its focus  (Ctrl+3)");
+    m_view_outline.set_group(m_view_canvas);
+    m_view_board.set_label("Board");
+    m_view_board.set_tooltip_text("Board -- every idea as a card, its image if it has one  (Ctrl+4)");
+    m_view_board.set_group(m_view_canvas);
     m_view_canvas.set_active(true);
-    m_view_canvas.signal_toggled().connect([this] { if (!m_switching && m_view_canvas.get_active()) show_view(false); });
-    m_view_space.signal_toggled().connect([this] { if (!m_switching && m_view_space.get_active()) show_view(true); });
+    const auto wire = [this](widgets::ToggleButton& b, View v) {
+        b.signal_toggled().connect([this, &b, v] { if (!m_switching && b.get_active()) show_view(v); });
+    };
+    wire(m_view_canvas, View::Canvas);
+    wire(m_view_space, View::Space);
+    wire(m_view_outline, View::Outline);
+    wire(m_view_board, View::Board);
     m_view_switch.append(m_view_canvas);
     m_view_switch.append(m_view_space);
+    m_view_switch.append(m_view_outline);
+    m_view_switch.append(m_view_board);
     header->pack_end(m_view_switch);
+    // s011: the filter, beside the switch it follows.
+    m_filter.set_view(model::views::kCanvas, "canvas");
+    header->pack_end(m_filter);
     set_titlebar(*header);
 
     // s003: no sidebar, no demo pages -- the canvas is the whole window
@@ -78,6 +95,8 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
     // s006: the base is a stack -- the canvas and the 3D space, one shown.
     m_views.add(m_canvas, "canvas");
     m_views.add(m_space, "space");
+    m_views.add(m_outline, "outline");   // s011 (M7)
+    m_views.add(m_board, "board");
     m_views.set_transition_type(Gtk::StackTransitionType::CROSSFADE);
     m_views.set_transition_duration(180);
     m_views.set_visible_child("canvas");
@@ -128,6 +147,12 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
             "selected one, <b>Ctrl+F</b> jumps to an idea by name, <b>F</b> flies "
             "(W A S D, Q / E, drag to look). "
             "<b>Ctrl+1</b> is back to the canvas.\n\n"
+            "<b>Outline</b> (<b>Ctrl+3</b>): the map as a list, read out from its focus, "
+            "a container's members first under it. <b>Board</b> (<b>Ctrl+4</b>): every "
+            "idea as a card, its image if it has one. In both: double-click or <b>F2</b> "
+            "edits, <b>Enter</b> makes an idea the focus, <b>Tab</b> / <b>N</b> add, "
+            "<b>Delete</b> deletes. The <b>funnel</b> in the header filters the shown "
+            "view by kind (cores only, no embellishments, ...); each view keeps its own.\n\n"
             "File \u203a <b>Open Example</b> \u203a HSV Colour Model shows every kind, "
             "weights and containers.\n\n"
                         "Rest the pointer on an idea for its hint card.\n\n"
@@ -232,6 +257,8 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone: hamburger model
     auto view = Gio::Menu::create();
     view->append("Canvas", "win.view-canvas");   // s006
     view->append("Space", "win.view-space");
+    view->append("Outline", "win.view-outline");   // s011
+    view->append("Board", "win.view-board");
     view->append("Fit Map", "win.fit");
     view->append("Tidy", "win.tidy");   // s008: the canvas tidies; Space settles
     view->append("Hints drawer", "win.toggle-left-drawer");

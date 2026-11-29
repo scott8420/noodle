@@ -23,11 +23,16 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     add_action("save-as",       sigc::mem_fun(*this, &Shell::on_save_as));
     add_action("tidy",          sigc::mem_fun(*this, &Shell::on_tidy));
     add_action("open-example",  sigc::mem_fun(*this, &Shell::on_open_example));
-    add_action("fit",           [this] { if (m_in_space) m_space.fit(); else m_canvas.fit(); });
-    add_action("view-canvas",   [this] { show_view(false); });   // s006
-    add_action("view-space",    [this] { show_view(true); });
+    add_action("fit",           [this] {
+        if (m_view == View::Space) m_space.fit();
+        else if (m_view == View::Canvas) m_canvas.fit();
+    });
+    add_action("view-canvas",   [this] { show_view(View::Canvas); });   // s006
+    add_action("view-space",    [this] { show_view(View::Space); });
+    add_action("view-outline",  [this] { show_view(View::Outline); });  // s011
+    add_action("view-board",    [this] { show_view(View::Board); });
     // s009: jump to an idea by name -- Space only (wherever the keyboard is).
-    add_action("jump",          [this] { if (m_in_space) m_space.open_jump(); });
+    add_action("jump",          [this] { if (in_space()) m_space.open_jump(); });
     add_action("dump-registry", sigc::mem_fun(*this, &Shell::on_dump_registry));
     add_action("about",         sigc::mem_fun(*this, &Shell::on_about));
     add_action("shortcuts",     sigc::mem_fun(*this, &Shell::on_shortcuts));
@@ -68,10 +73,24 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     // change; every write redraws the canvas. A journal change after the last
     // save is what "unsaved" means.
     m_map.set_door([this] { return m_journal.open(); });
-    m_map.set_on_change([this] { m_canvas.map_changed(); m_space.map_changed(); m_space_crumbs.set_active(m_in_space); });
+    m_map.set_on_change([this] {
+        m_canvas.map_changed();
+        m_space.map_changed();
+        m_outline.map_changed();   // s011: coalesced, and only while shown
+        m_board.map_changed();
+        m_space_crumbs.set_active(in_space());
+    });
     m_journal.set_selection_source([this] { return view_selection(); });
     // s006: a new focus in Space (navigation, not a step) re-forms the canvas too.
-    m_space.signal_focus_changed().connect([this] { m_canvas.map_changed(); });
+    m_space.signal_focus_changed().connect([this] { m_canvas.map_changed(); m_outline.map_changed(); m_board.map_changed(); });
+    // s011: Sphere <-> Rings is a different view id, so a different filter.
+    m_space.signal_mode_changed().connect([this] { sync_filter(); });
+    m_filter.signal_changed().connect([this] { filter_changed(); });
+    for (IdeaListView* l : {static_cast<IdeaListView*>(&m_outline), static_cast<IdeaListView*>(&m_board)}) {
+        l->signal_refocus().connect([this](model::Uuid id) { refocus_from_list(id); });
+        l->signal_show_all().connect([this, l] { m_map.view_mut(l->view_id()).filter = {}; filter_changed(); });
+    }
+    m_board.set_bundle_source([this] { return m_doc; });
     m_journal.set_on_change([this] {
         update_undo_ui();
         if (m_journal.size() > 0 && !m_dirty) { m_dirty = true; update_title(); }

@@ -63,26 +63,9 @@ void Layout::shells(const Ctx& c, Scope& s) {
     s.lo = s.hi = {};
     if (s.nodes.empty()) return;
 
-    // Connected clusters, each in creation order, clusters by their first member.
     std::map<Uuid, int> idx;
     for (std::size_t k = 0; k < s.nodes.size(); ++k) idx[s.nodes[k]] = static_cast<int>(k);
-    std::set<Uuid> seen;
-    std::vector<std::vector<Uuid>> comps;
-    for (const Uuid& n : s.nodes) {
-        if (seen.contains(n)) continue;
-        std::vector<Uuid> comp;
-        std::deque<Uuid> q{n};
-        seen.insert(n);
-        while (!q.empty()) {
-            const Uuid at = q.front();
-            q.pop_front();
-            comp.push_back(at);
-            if (auto it = s.adj.find(at); it != s.adj.end())
-                for (const auto& [x, w] : it->second) if (seen.insert(x).second) q.push_back(x);
-        }
-        std::sort(comp.begin(), comp.end(), [&](const Uuid& a, const Uuid& b) { return idx[a] < idx[b]; });
-        comps.push_back(std::move(comp));
-    }
+    const auto comps = components(s);
 
     s.focus = pick_focus(c, s, s.nodes);
     if (c.o.mode == Mode::Plane) {

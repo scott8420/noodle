@@ -85,6 +85,23 @@ public:
 
     static Result run(const Map& m, const Options& o);
 
+    // s011 (M7) -- the same levels without the positions, for views that list
+    // rather than place (the Outline, the Board). One source for the scope,
+    // filter, lifted-thread and focus rules: graph() runs the very code run()
+    // does, and stops before the shells.
+    struct Level {
+        std::vector<Uuid>                       nodes;   // shown members, creation order
+        std::map<Uuid, std::map<Uuid, double>>  adj;     // lifted threads, weights summed
+        Uuid                                    focus;   // the level's focus (pick_focus)
+        std::vector<std::vector<Uuid>>          comps;   // connected clusters; the focus's first, then creation order
+        std::vector<Uuid>                       roots;   // one per cluster: the focus, then each one's own pick
+    };
+    struct Graph {
+        std::map<Uuid, Level> levels;     // "" = top level, else a shown container
+        std::map<Uuid, Uuid>  scope_of;   // shown idea -> its level
+    };
+    static Graph graph(const Map& m, const ViewId& view, const Uuid& focus = {});
+
     // ── pieces, public so the selftest can hold them to account ─────────────
     static std::vector<Vec3> fibonacci(int n);                                // _shells: n unit vectors, evenly spread
     static Vec3 mix(const std::vector<std::pair<Vec3, double>>& dirs);        // _shells: weighted mix, unit length
@@ -125,6 +142,7 @@ private:
     static std::map<Uuid, int> hops(const Scope& s, const Uuid& from);
     static void place(Ctx& c, const Uuid& scope, const Vec3& origin, Result& r);
     static Extent extent_of(const Ctx& c, const Idea& i);
+    static std::vector<std::vector<Uuid>> components(const Scope& s);   // clusters, creation order
 
     // Layout_shells.cpp
     static void shells(const Ctx& c, Scope& s);                              // local positions of one scope

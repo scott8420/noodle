@@ -52,6 +52,18 @@ inline const char* NOODLE_CSS = R"CSS(
     .space-crumbs { padding: 3px 4px; border-radius: 10px; }
     .space-crumbs button { min-height: 28px; padding: 0 8px; }
 
+    /* s011 (M7): the Outline / Board. The filter button glows while on; the
+       bar names what the shown list hides. currentColor only (see above). */
+    .filter-on { background-color: alpha(currentColor, 0.16); border-radius: 6px; }
+    .filter-bar { padding: 6px 12px; background-color: alpha(currentColor, 0.07);
+                  border-bottom: 1px solid alpha(currentColor, 0.12); }
+    .idea-list listview row { padding: 3px 8px; }
+    .board-grid { padding: 12px; }
+    .board-grid child { padding: 8px; border-radius: 12px; }
+    .board-card { padding: 2px; }
+    .board-thumb { border-radius: 10px; }
+    .board-caption { padding: 2px 8px; border-radius: 0 0 10px 10px; font-weight: bold; }
+
     /* Transparent click-away catcher; shown only while a drawer is open. */
     .drawer-scrim { background-color: transparent; }
 )CSS";

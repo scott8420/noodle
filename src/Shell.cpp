@@ -17,6 +17,8 @@ Shell::Shell()
       m_view_switch("shell.view_switch", Gtk::Orientation::HORIZONTAL, 0),
       m_view_canvas("shell.view_canvas"),
       m_view_space("shell.view_space"),
+      m_view_outline("shell.view_outline"),
+      m_view_board("shell.view_board"),
       m_views("shell.views"),
       m_overlay("shell.drawers.overlay"),
       m_scrim("shell.drawers.scrim", Gtk::Orientation::VERTICAL),

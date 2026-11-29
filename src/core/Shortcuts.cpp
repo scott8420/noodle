@@ -159,6 +159,16 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Mouse", "", {}, "Ctrl+scroll, pinch", "Zoom"},
         {"Mouse", "", {}, "Rest on an idea", "Its hint card: notes, threads, container"},
 
+        // ── Outline / Board (s011) ──────────────────────────────────────────
+        // Doc-only: the list views hear these themselves (IdeaListView.cpp).
+        {"Outline and Board", "", {}, "Click  (Ctrl / Shift: add)", "Select"},
+        {"Outline and Board", "", {}, "Double-click  /  F2", "Edit the idea"},
+        {"Outline and Board", "", {}, "Enter", "Make it the focus: everything reads out from it"},
+        {"Outline and Board", "", {}, "Tab", "A new idea off the selected one"},
+        {"Outline and Board", "", {}, "N", "A new idea on its own"},
+        {"Outline and Board", "", {}, "Delete", "Delete the selected ideas"},
+        {"Outline and Board", "", {}, "Left / Right", "Outline: close / open a row (Left again: to its parent)"},
+        {"Outline and Board", "", {}, "The funnel (header)", "Filter: which kinds the shown view shows"},
         // ── Space (s006) ──────────────────────────────────────────────────────
         // Doc-only: the 3D view hears these itself (SpaceView_input.cpp).
         {"Space", "", {}, "Drag", "Orbit the focus"},
@@ -199,6 +209,8 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // ── View (s006) ───────────────────────────────────────────────────────
         {"View", "win.view-canvas", {"<Ctrl>1"}, "", "The canvas (2D)"},
         {"View", "win.view-space",  {"<Ctrl>2"}, "", "Space (3D)"},
+        {"View", "win.view-outline", {"<Ctrl>3"}, "", "The outline (s011)"},
+        {"View", "win.view-board",  {"<Ctrl>4"}, "", "The board (s011)"},
         {"View", "win.jump",        {"<Ctrl>f"}, "", "Space: jump to an idea by name (into its container) (s009)"},
 
     };

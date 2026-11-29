@@ -39,6 +39,8 @@
     <file preprocess="xml-stripblanks" alias="noodle-space-jump-symbolic.svg">icons/scalable/apps/noodle-space-jump-symbolic.svg</file>
     <!-- s010: the glow strength. -->
     <file preprocess="xml-stripblanks" alias="noodle-space-glow-symbolic.svg">icons/scalable/apps/noodle-space-glow-symbolic.svg</file>
+    <!-- s011: the filter popover (header). -->
+    <file preprocess="xml-stripblanks" alias="noodle-filter-symbolic.svg">icons/scalable/apps/noodle-filter-symbolic.svg</file>
   </gresource>
   <!-- s005: the shipped example map, opened from File > Open Example (read
        straight out of the binary, so it works installed or not). -->

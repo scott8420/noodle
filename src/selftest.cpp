@@ -43,6 +43,7 @@ void space_selftest(const std::function<void(const std::string&, bool, const std
 void wow_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
 // src/selftest_nav.cpp -- s009, Space navigation's numbers.
 void nav_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
+void outline_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
 
 namespace {
 int g_pass = 0, g_fail = 0;
@@ -489,6 +490,9 @@ int main(int argc, char** argv) {
 
     // ── s009: Space navigation (src/selftest_nav.cpp) ───────────────────────
     nav_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
+
+    // ── s011 (M7): the Outline / Board order, filters (src/selftest_outline.cpp)
+    outline_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
 
     std::cout << "-----------------------------------------------\n";
     std::cout << g_pass << " pass / " << g_fail << " fail\n";
