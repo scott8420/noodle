@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# install.sh -- install Noodle.
+#
+#   ./install.sh                 into ~/.local (no sudo)
+#   ./install.sh --system        into /usr/local (sudo)
+#   ./install.sh --prefix DIR    into DIR
+#   ./install.sh --build         build first (./build.sh)
+#
+# Installs the binary, the desktop entry, the D-Bus service, the scalable and
+# symbolic icons, and records every path in share/noodle/install-manifest.txt
+# so uninstall.sh removes exactly what was put there. sudo only if the prefix
+# isn't writable.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+APP=noodle
+APP_ID=io.github.scott8420.Noodle
+PREFIX="$HOME/.local"
+BUILD=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --system) PREFIX=/usr/local ;;
+        --prefix) PREFIX="${2:?--prefix needs a DIR}"; shift ;;
+        --build)  BUILD=1 ;;
+        *) echo "unknown option: $1" >&2; exit 1 ;;
+    esac
+    shift
+done
+
+[ "$BUILD" = 1 ] && ./build.sh
+[ -x "build/$APP" ] || { echo "No build/$APP -- run ./build.sh or pass --build." >&2; exit 1; }
+
+SUDO=""
+mkdir -p "$PREFIX" 2>/dev/null || true
+[ -w "$PREFIX" ] || SUDO=sudo
+
+BINDIR="$PREFIX/bin"
+SHARE="$PREFIX/share"
+MANIFEST="$SHARE/$APP/install-manifest.txt"
+files=(
+    "$BINDIR/$APP"
+    "$SHARE/applications/$APP_ID.desktop"
+    "$SHARE/dbus-1/services/$APP_ID.service"
+    "$SHARE/icons/hicolor/scalable/apps/$APP_ID.svg"
+    "$SHARE/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
+    "$MANIFEST"
+)
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+sed "s|@BINDIR@|$BINDIR|g" "data/$APP_ID.desktop.in" > "$tmp/$APP_ID.desktop"
+sed "s|@BINDIR@|$BINDIR|g" "data/$APP_ID.service.in" > "$tmp/$APP_ID.service"
+printf '%s\n' "${files[@]}" > "$tmp/manifest"
+
+# copy beside, then rename: a running Noodle keeps its old file
+$SUDO install -d "$BINDIR" "$SHARE/applications" "$SHARE/dbus-1/services" \
+    "$SHARE/icons/hicolor/scalable/apps" "$SHARE/icons/hicolor/symbolic/apps" "$SHARE/$APP"
+$SUDO install -m 755 "build/$APP" "$BINDIR/.$APP.new"
+$SUDO mv -f "$BINDIR/.$APP.new" "$BINDIR/$APP"
+$SUDO install -m 644 "$tmp/$APP_ID.desktop" "$SHARE/applications/$APP_ID.desktop"
+$SUDO install -m 644 "$tmp/$APP_ID.service" "$SHARE/dbus-1/services/$APP_ID.service"
+$SUDO install -m 644 "data/$APP_ID.svg" "$SHARE/icons/hicolor/scalable/apps/$APP_ID.svg"
+$SUDO install -m 644 "resources/icons/scalable/apps/$APP-logo-symbolic.svg" \
+    "$SHARE/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
+$SUDO install -m 644 "$tmp/manifest" "$MANIFEST"
+
+command -v gtk4-update-icon-cache >/dev/null && $SUDO gtk4-update-icon-cache -qtf "$SHARE/icons/hicolor" || true
+command -v update-desktop-database >/dev/null && $SUDO update-desktop-database -q "$SHARE/applications" || true
+
+echo "Installed Noodle into $PREFIX"
+case ":$PATH:" in *":$BINDIR:"*) ;; *) echo "Note: $BINDIR is not on your PATH." ;; esac

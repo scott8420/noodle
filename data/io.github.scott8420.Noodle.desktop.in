@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Noodle
+GenericName=Idea Map
+Comment=Float your ideas in space around a central thought
+Exec=@BINDIR@/noodle %F
+Icon=io.github.scott8420.Noodle
+Terminal=false
+Categories=Office;Graphics;
+Keywords=mind map;ideas;brainstorm;writing;plot;
+StartupNotify=true
+StartupWMClass=io.github.scott8420.Noodle
+DBusActivatable=true
