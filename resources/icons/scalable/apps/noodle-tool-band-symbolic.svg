@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- s005 toolbar icon: currentColor so GTK recolours it (symbolic). -->
+  <g fill="currentColor">
+    <rect x="1" y="1" width="3" height="1.5"/><rect x="6" y="1" width="3" height="1.5"/><rect x="11" y="1" width="3" height="1.5"/>
+    <rect x="1" y="4" width="1.5" height="3"/><rect x="1" y="9" width="1.5" height="3"/>
+    <rect x="12.5" y="4" width="1.5" height="3"/>
+    <rect x="1" y="12.5" width="3" height="1.5"/><rect x="6" y="12.5" width="2" height="1.5"/>
+    <path d="M9 8v7.5l1.9-1.8 1.2 2.3 1.4-0.7-1.2-2.3h2.7z"/>
+  </g>
+</svg>

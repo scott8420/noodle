@@ -54,7 +54,7 @@ Uuid add_idea(MapJournal& j, Map& m, const NewIdea& n) {
     idea.id        = m.ids().next();
     idea.kind      = n.kind ? *n.kind : guess_kind(m, n.from);
     idea.kind_auto = !n.kind.has_value();
-    idea.shape     = default_shape(idea.kind);
+    idea.shape     = n.shape ? fit_shape(idea.kind, *n.shape) : default_shape(idea.kind);
     idea.title     = n.title;
     idea.container = container;
     idea.order     = m.next_order();
@@ -280,6 +280,9 @@ const std::vector<Verb>& table() {
     static const std::vector<Verb> t = {
         {"add_idea",       [](MapJournal& j, Map& m, const F&)  { add_idea(j, m, {.title = "Loose"}); }},
         {"add_idea_from",  [](MapJournal& j, Map& m, const F& f) { add_idea(j, m, {.title = "Child", .from = f.ids[1]}); }},
+        {"add_idea_shaped", [](MapJournal& j, Map& m, const F&) {
+             add_idea(j, m, {.title = "Cloudy", .kind = Kind::Part, .shape = Shape::Cloud,
+                             .view = views::kCanvas, .at = Vec3{3, 4, 0}}); }},
         {"add_idea_in",    [](MapJournal& j, Map& m, const F& f) { add_idea(j, m, {.title = "Inside", .from = f.ids[3]}); }},
         {"delete_idea",    [](MapJournal& j, Map& m, const F& f) { delete_ideas(j, m, {f.ids[1]}); }},
         {"delete_container", [](MapJournal& j, Map& m, const F& f) { delete_ideas(j, m, {f.ids[3]}); }},

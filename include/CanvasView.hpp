@@ -62,6 +62,27 @@ public:
     void tidy();                                         // category: verbs: forget the hand positions, settle (one step)
     void fit();                                          // category: camera: everything in view (Home)
     void reset_zoom();                                   // category: camera: 1:1 (Ctrl+0)
+    void zoom_step(double factor);                       // category: camera: about the centre (toolbar)
+
+    // s005 -- the tool the left button uses (the toolbar and keys set it).
+    //   Select  the s003 gestures: click / drag an idea, band on empty, Shift: thread
+    //   Band    a rubber band from anywhere, even starting on an idea
+    //   Pan     left drag moves the camera
+    //   Place   a click makes an idea of the stamp's kind + shape there
+    //           (inside a container if on its floor); then back to Select
+    //   Link    drag from idea to idea: a thread (no Shift needed)
+    // A tool is not a step and not saved (like selection, R9.1).
+    enum class Tool { Select, Band, Pan, Place, Link };
+    struct Stamp {
+        model::Kind  kind  = model::Kind::Part;
+        model::Shape shape = model::Shape::Rounded;
+        bool operator==(const Stamp&) const = default;
+    };
+    void set_tool(Tool t, Stamp stamp);                  // category: tools
+    void set_tool(Tool t) { set_tool(t, m_stamp); }      // category: tools (keeps the last stamp)
+    Tool tool() const { return m_tool; }
+    const Stamp& stamp() const { return m_stamp; }
+    sigc::signal<void()>& signal_tool_changed() { return m_tool_changed; }
 
 private:
     // ── CanvasView.cpp ──────────────────────────────────────────────────────
@@ -80,6 +101,8 @@ private:
     void select_thread(const model::Uuid& id);           // category: selection
     void prune_selection();                              // category: selection: drop what no longer exists
     void add_at(double wx, double wy, const model::Uuid& container);   // category: verbs: double-click on empty
+    void place_at(double wx, double wy, const model::Uuid& container); // category: verbs: the Place tool's click
+    void update_cursor();                                // category: tools: the pointer shape for tool + hover
 
     // ── CanvasView_draw.cpp ─────────────────────────────────────────────────
     void on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h);       // category: draw
@@ -139,7 +162,7 @@ private:
     sigc::connection m_hint_timer;
 
     // The left-button gesture in flight.
-    enum class Drag { None, Pending, Move, Band, Link };
+    enum class Drag { None, Pending, Move, Band, Link, Pan, Place };
     Drag                       m_drag = Drag::None;
     double                     m_x0 = 0, m_y0 = 0;         // press, screen
     model::Uuid                m_press_on;                 // what the press hit
@@ -152,6 +175,12 @@ private:
     Glib::RefPtr<Gtk::GestureDrag> m_drag_gesture;
     Glib::RefPtr<Gtk::EventControllerScroll> m_scroll_ctl;
     double                     m_pinch = 1;                // pinch scale seen so far
+
+    // s005: the tool.
+    Tool                 m_tool = Tool::Select;
+    Stamp                m_stamp;
+    sigc::signal<void()> m_tool_changed;
+    model::Uuid          m_place_in;               // Place: the container the click is in
 
     // The edit popover.
     Gtk::Popover  m_editor;

@@ -144,6 +144,10 @@ void Shell::on_save_as() {  // handler: a name -> <name>.noodle
     });
 }
 
+void Shell::on_open_example() {  // handler
+    confirm_discard([this] { open_example(); });
+}
+
 void Shell::on_tidy() {  // handler: forget the canvas's hand positions (one step), settle into the layout
     m_canvas.tidy();
 }

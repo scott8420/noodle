@@ -1,0 +1,495 @@
+{
+  "focus": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+  "format": "noodle",
+  "ideas": [
+    {
+      "id": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+      "kind": "core",
+      "kind_auto": false,
+      "notes": "Hue, Saturation, Value: one colour described the way people talk about it -- which colour, how strong, how bright -- instead of how much red, green and blue light.\n\nEvery swatch in this map is coloured by its own HSV numbers.",
+      "shape": "globe",
+      "title": "HSV colour model"
+    },
+    {
+      "id": "0815fe29-00e9-4529-adc5-f3e459f8d7b3",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "WHICH colour. An angle round the colour wheel: red 0, yellow 60, green 120, cyan 180, blue 240, magenta 300, and back to red at 360.",
+      "shape": "rounded",
+      "title": "Hue"
+    },
+    {
+      "id": "bb2df702-54e4-46f2-8615-403d1a2699a6",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "HOW STRONG. 0 % is a grey with no colour at all; 100 % is the purest form of the hue.",
+      "shape": "rounded",
+      "title": "Saturation"
+    },
+    {
+      "id": "1800da67-d237-4ab0-9779-fbb14ba1f146",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "HOW BRIGHT. 0 % is black whatever the hue and saturation; 100 % is the brightest the colour can be.",
+      "shape": "rounded",
+      "title": "Value"
+    },
+    {
+      "id": "82a08894-c14b-423c-a07b-a4b6f018bed2",
+      "kind": "container",
+      "kind_auto": false,
+      "notes": "Six hues 60 degrees apart, each at full saturation and value. Neighbours are threaded round the ring; the faint threads cross to each hue's complement, 180 degrees away.",
+      "shape": "sphere",
+      "title": "Hue wheel"
+    },
+    {
+      "colour": "#ff0000ff",
+      "container": "82a08894-c14b-423c-a07b-a4b6f018bed2",
+      "id": "98c923fc-9eaf-4d79-871f-ee0c0245628b",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 0°, S 100 %, V 100 %.",
+      "shape": "rounded",
+      "title": "Red · 0°"
+    },
+    {
+      "colour": "#ffff00ff",
+      "container": "82a08894-c14b-423c-a07b-a4b6f018bed2",
+      "id": "d23969ff-10dc-46ae-befc-8c63417a19bc",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 60°, S 100 %, V 100 %.",
+      "shape": "rounded",
+      "title": "Yellow · 60°"
+    },
+    {
+      "colour": "#00ff00ff",
+      "container": "82a08894-c14b-423c-a07b-a4b6f018bed2",
+      "id": "7498be49-203c-433b-96e5-b58c22f74232",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 120°, S 100 %, V 100 %.",
+      "shape": "rounded",
+      "title": "Green · 120°"
+    },
+    {
+      "colour": "#00ffffff",
+      "container": "82a08894-c14b-423c-a07b-a4b6f018bed2",
+      "id": "4d549789-9da3-4102-b5e1-1e45ba277fbd",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 180°, S 100 %, V 100 %.",
+      "shape": "rounded",
+      "title": "Cyan · 180°"
+    },
+    {
+      "colour": "#0000ffff",
+      "container": "82a08894-c14b-423c-a07b-a4b6f018bed2",
+      "id": "03e4a60e-db69-4383-a9be-67cd2609fe64",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 240°, S 100 %, V 100 %.",
+      "shape": "rounded",
+      "title": "Blue · 240°"
+    },
+    {
+      "colour": "#ff00ffff",
+      "container": "82a08894-c14b-423c-a07b-a4b6f018bed2",
+      "id": "b5de9cef-951e-49a4-be71-fbe138ce86c5",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 300°, S 100 %, V 100 %.",
+      "shape": "rounded",
+      "title": "Magenta · 300°"
+    },
+    {
+      "id": "460ebcd5-0844-401f-920b-722059f5e691",
+      "kind": "container",
+      "kind_auto": false,
+      "notes": "One hue (210, a sky blue) at full value, with the saturation turned up from nothing.",
+      "shape": "box",
+      "title": "Saturation ramp"
+    },
+    {
+      "colour": "#e6e6e6ff",
+      "container": "460ebcd5-0844-401f-920b-722059f5e691",
+      "id": "e8e46936-d081-43b7-aadb-99738d74dd15",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 210°, S 0 %, V 90 %.",
+      "shape": "rounded",
+      "title": "S 0 % · grey"
+    },
+    {
+      "colour": "#73ace6ff",
+      "container": "460ebcd5-0844-401f-920b-722059f5e691",
+      "id": "3e6e8e37-2541-4f7c-81bd-29015ff34b05",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 210°, S 50 %, V 90 %.",
+      "shape": "rounded",
+      "title": "S 50 % · muted"
+    },
+    {
+      "colour": "#0073e6ff",
+      "container": "460ebcd5-0844-401f-920b-722059f5e691",
+      "id": "811a12b3-8c8a-43cb-b26c-ed5c3cc50fb7",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 210°, S 100 %, V 90 %.",
+      "shape": "rounded",
+      "title": "S 100 % · vivid"
+    },
+    {
+      "id": "afab45f2-71d2-4550-bf79-e605c85a2f26",
+      "kind": "container",
+      "kind_auto": false,
+      "notes": "The same hue, mostly saturated, with the value turned up from black.",
+      "shape": "box",
+      "title": "Value ramp"
+    },
+    {
+      "colour": "#000000ff",
+      "container": "afab45f2-71d2-4550-bf79-e605c85a2f26",
+      "id": "f5d83c48-7993-49fa-a046-42b0c10fa6a7",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 210°, S 80 %, V 0 %.",
+      "shape": "rounded",
+      "title": "V 0 % · black"
+    },
+    {
+      "colour": "#194d80ff",
+      "container": "afab45f2-71d2-4550-bf79-e605c85a2f26",
+      "id": "55cf85c4-f541-4d82-9056-9e6fa49665d9",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 210°, S 80 %, V 50 %.",
+      "shape": "rounded",
+      "title": "V 50 % · dim"
+    },
+    {
+      "colour": "#3399ffff",
+      "container": "afab45f2-71d2-4550-bf79-e605c85a2f26",
+      "id": "f0b4e908-991a-43a1-af2d-652266b41998",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "H 210°, S 80 %, V 100 %.",
+      "shape": "rounded",
+      "title": "V 100 % · bright"
+    },
+    {
+      "id": "64329cda-5189-4c5b-81d7-c972383ea1c8",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "Hue wraps: 359 is next to 0, so 'halfway between red and magenta' is 330, not 150.",
+      "shape": "rect",
+      "title": "0° to 360°, round"
+    },
+    {
+      "id": "134bbe4e-b443-4ca4-bb32-c9d9845644d0",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "Saturation is distance from the grey of the same value.",
+      "shape": "rect",
+      "title": "0 % = grey, 100 % = pure"
+    },
+    {
+      "id": "c5d26924-86d6-441b-8651-51300556a0ff",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "Value is the strongest of the colour's red, green and blue.",
+      "shape": "rect",
+      "title": "0 % = black, 100 % = brightest"
+    },
+    {
+      "id": "be2b2fff-8e3f-4a56-b9db-559879c380b7",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "At S = 0 every hue gives the same grey, so the hue is undefined -- a picker keeps the last one so turning saturation back up returns to it.",
+      "shape": "rect",
+      "title": "No saturation, no hue"
+    },
+    {
+      "id": "b0fdeb3b-bceb-4f1b-b877-e829131195a5",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "At V = 0 nothing else matters: every hue at every saturation is black. That pinches the model to a point at the bottom -- the cone.",
+      "shape": "rect",
+      "title": "Black ignores H and S"
+    },
+    {
+      "id": "20dc2f27-78bd-418c-9ac9-9c8585beb20d",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "Hue is the angle round, saturation the distance out from the axis, value the height. Drawn honestly the bottom collapses to black: a cone.",
+      "shape": "cloud",
+      "title": "A cylinder, or a cone"
+    },
+    {
+      "id": "873b13cb-c71a-4916-842e-d668816868c5",
+      "kind": "part",
+      "kind_auto": false,
+      "notes": "The screen's own model: how much red, green and blue light. HSV is the same cube stood on its black corner and read in cylindrical terms.",
+      "shape": "rounded",
+      "title": "RGB"
+    },
+    {
+      "id": "973ea664-2773-47d3-90b2-df0ae6d34b28",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "The brightest channel is the value.",
+      "shape": "rect",
+      "title": "V = max(R, G, B)"
+    },
+    {
+      "id": "a60c7fb8-2084-42dd-96fd-f7b6b8034002",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "How far apart the strongest and weakest channels are, against the strongest.",
+      "shape": "rect",
+      "title": "S = (max − min) / max"
+    },
+    {
+      "id": "7d858eb4-c9a7-4b91-8297-bebdf7626529",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "Hue, Saturation, Lightness: the same hue, but lightness 100 % is always white and the pure colour sits at 50 %.",
+      "shape": "rect",
+      "title": "HSL, a cousin"
+    },
+    {
+      "id": "c27e90fd-3aba-4a56-a91d-ca24b77624b0",
+      "kind": "embellishment",
+      "kind_auto": false,
+      "notes": "Choose the colour first (hue), then tune it (saturation, value) without the hue drifting -- which RGB sliders cannot promise.",
+      "shape": "rect",
+      "title": "Why pickers use it"
+    }
+  ],
+  "meta": {
+    "created": "2026-11-29T00:00:00Z",
+    "modified": "2026-11-29T00:00:00Z",
+    "title": "HSV colour model"
+  },
+  "threads": [
+    {
+      "a": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+      "b": "0815fe29-00e9-4529-adc5-f3e459f8d7b3",
+      "id": "2d77effd-d774-4e83-99cf-9310b2fc6c87",
+      "weight": 3.0
+    },
+    {
+      "a": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+      "b": "bb2df702-54e4-46f2-8615-403d1a2699a6",
+      "id": "1c908756-b6ae-45ed-ae8d-5c80885cbcf8",
+      "weight": 2.0
+    },
+    {
+      "a": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+      "b": "1800da67-d237-4ab0-9779-fbb14ba1f146",
+      "id": "18715672-ea36-48aa-8993-02bc60cc4bc9",
+      "weight": 2.0
+    },
+    {
+      "a": "0815fe29-00e9-4529-adc5-f3e459f8d7b3",
+      "b": "82a08894-c14b-423c-a07b-a4b6f018bed2",
+      "id": "1eb71afe-a4bc-405a-8b29-67a70262f0ef",
+      "weight": 2.0
+    },
+    {
+      "a": "98c923fc-9eaf-4d79-871f-ee0c0245628b",
+      "b": "d23969ff-10dc-46ae-befc-8c63417a19bc",
+      "id": "587c139f-dee0-4659-a760-f24b6535c507",
+      "weight": 1.0
+    },
+    {
+      "a": "d23969ff-10dc-46ae-befc-8c63417a19bc",
+      "b": "7498be49-203c-433b-96e5-b58c22f74232",
+      "id": "2aebc9ab-d40f-4252-bb89-d17d42f8858b",
+      "weight": 1.0
+    },
+    {
+      "a": "7498be49-203c-433b-96e5-b58c22f74232",
+      "b": "4d549789-9da3-4102-b5e1-1e45ba277fbd",
+      "id": "a85a7f5b-77c7-4e8a-a6ea-7b5a3b351f9c",
+      "weight": 1.0
+    },
+    {
+      "a": "4d549789-9da3-4102-b5e1-1e45ba277fbd",
+      "b": "03e4a60e-db69-4383-a9be-67cd2609fe64",
+      "id": "03fba098-83ab-496d-babc-1e5ab5998b68",
+      "weight": 1.0
+    },
+    {
+      "a": "03e4a60e-db69-4383-a9be-67cd2609fe64",
+      "b": "b5de9cef-951e-49a4-be71-fbe138ce86c5",
+      "id": "aeca2586-6373-4beb-bdea-92f21c15efa0",
+      "weight": 1.0
+    },
+    {
+      "a": "b5de9cef-951e-49a4-be71-fbe138ce86c5",
+      "b": "98c923fc-9eaf-4d79-871f-ee0c0245628b",
+      "id": "a4c1f16e-9e78-4746-b300-95540a84c866",
+      "weight": 1.0
+    },
+    {
+      "a": "98c923fc-9eaf-4d79-871f-ee0c0245628b",
+      "b": "4d549789-9da3-4102-b5e1-1e45ba277fbd",
+      "id": "b9f2b1dd-53dd-4cfb-bebd-8fda4b2918f4",
+      "weight": 0.4
+    },
+    {
+      "a": "d23969ff-10dc-46ae-befc-8c63417a19bc",
+      "b": "03e4a60e-db69-4383-a9be-67cd2609fe64",
+      "id": "015e071a-076c-4e27-9300-60daf7cc5c2a",
+      "weight": 0.4
+    },
+    {
+      "a": "7498be49-203c-433b-96e5-b58c22f74232",
+      "b": "b5de9cef-951e-49a4-be71-fbe138ce86c5",
+      "id": "2085b631-31b6-43c5-a194-b712e1b21767",
+      "weight": 0.4
+    },
+    {
+      "a": "bb2df702-54e4-46f2-8615-403d1a2699a6",
+      "b": "460ebcd5-0844-401f-920b-722059f5e691",
+      "id": "0fc6562d-03c7-4a93-ba88-bc5583ce287a",
+      "weight": 2.0
+    },
+    {
+      "a": "e8e46936-d081-43b7-aadb-99738d74dd15",
+      "b": "3e6e8e37-2541-4f7c-81bd-29015ff34b05",
+      "id": "3e3267f6-0cf4-4a95-85d7-68d358827cf1",
+      "weight": 1.0
+    },
+    {
+      "a": "3e6e8e37-2541-4f7c-81bd-29015ff34b05",
+      "b": "811a12b3-8c8a-43cb-b26c-ed5c3cc50fb7",
+      "id": "04ecf33d-650a-4258-a86a-a77f5323c335",
+      "weight": 1.0
+    },
+    {
+      "a": "1800da67-d237-4ab0-9779-fbb14ba1f146",
+      "b": "afab45f2-71d2-4550-bf79-e605c85a2f26",
+      "id": "f9834cd2-26b0-48d2-978b-61ae083045c2",
+      "weight": 2.0
+    },
+    {
+      "a": "f5d83c48-7993-49fa-a046-42b0c10fa6a7",
+      "b": "55cf85c4-f541-4d82-9056-9e6fa49665d9",
+      "id": "7e5785b7-26ec-4f72-bdc6-57c82dcfb4a8",
+      "weight": 1.0
+    },
+    {
+      "a": "55cf85c4-f541-4d82-9056-9e6fa49665d9",
+      "b": "f0b4e908-991a-43a1-af2d-652266b41998",
+      "id": "cda328b2-f567-41a0-bff7-ee4d040250fc",
+      "weight": 1.0
+    },
+    {
+      "a": "0815fe29-00e9-4529-adc5-f3e459f8d7b3",
+      "b": "64329cda-5189-4c5b-81d7-c972383ea1c8",
+      "id": "563e45a7-d738-4943-927e-d3d44289ccac",
+      "weight": 1.0
+    },
+    {
+      "a": "bb2df702-54e4-46f2-8615-403d1a2699a6",
+      "b": "134bbe4e-b443-4ca4-bb32-c9d9845644d0",
+      "id": "ca12274d-99eb-4f07-be71-116ff88bc40d",
+      "weight": 1.0
+    },
+    {
+      "a": "1800da67-d237-4ab0-9779-fbb14ba1f146",
+      "b": "c5d26924-86d6-441b-8651-51300556a0ff",
+      "id": "5449816b-0003-4c83-a229-7392108d6415",
+      "weight": 1.0
+    },
+    {
+      "a": "be2b2fff-8e3f-4a56-b9db-559879c380b7",
+      "b": "bb2df702-54e4-46f2-8615-403d1a2699a6",
+      "id": "a71056cf-8dd1-43be-abcc-8d4079ac2527",
+      "weight": 0.5
+    },
+    {
+      "a": "be2b2fff-8e3f-4a56-b9db-559879c380b7",
+      "b": "0815fe29-00e9-4529-adc5-f3e459f8d7b3",
+      "id": "1069894e-5f40-47b6-83d4-8ed908a6e891",
+      "weight": 0.5
+    },
+    {
+      "a": "be2b2fff-8e3f-4a56-b9db-559879c380b7",
+      "b": "e8e46936-d081-43b7-aadb-99738d74dd15",
+      "id": "3fbb33d6-2dce-4879-88f7-11973b60263f",
+      "weight": 0.5
+    },
+    {
+      "a": "b0fdeb3b-bceb-4f1b-b877-e829131195a5",
+      "b": "1800da67-d237-4ab0-9779-fbb14ba1f146",
+      "id": "4d4fba97-a0ce-4d67-87e1-78c33a840b32",
+      "weight": 0.5
+    },
+    {
+      "a": "b0fdeb3b-bceb-4f1b-b877-e829131195a5",
+      "b": "f5d83c48-7993-49fa-a046-42b0c10fa6a7",
+      "id": "6036fc84-0ac3-4e29-8d66-ea8aed757f93",
+      "weight": 0.5
+    },
+    {
+      "a": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+      "b": "20dc2f27-78bd-418c-9ac9-9c8585beb20d",
+      "id": "7a4894f6-7361-43a6-b206-032dd37cfad3",
+      "weight": 1.0
+    },
+    {
+      "a": "20dc2f27-78bd-418c-9ac9-9c8585beb20d",
+      "b": "b0fdeb3b-bceb-4f1b-b877-e829131195a5",
+      "id": "d91997c4-72d1-40c2-808c-91a08bf10fb0",
+      "weight": 0.5
+    },
+    {
+      "a": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+      "b": "873b13cb-c71a-4916-842e-d668816868c5",
+      "id": "668ea9f3-7096-4246-bf5c-b4c8fd075a55",
+      "weight": 1.5
+    },
+    {
+      "a": "873b13cb-c71a-4916-842e-d668816868c5",
+      "b": "973ea664-2773-47d3-90b2-df0ae6d34b28",
+      "id": "c870301f-f8a3-4f90-b1b3-b0451a1d4eea",
+      "weight": 1.0
+    },
+    {
+      "a": "973ea664-2773-47d3-90b2-df0ae6d34b28",
+      "b": "1800da67-d237-4ab0-9779-fbb14ba1f146",
+      "id": "ccb03f47-108d-40e0-ae23-50930759c839",
+      "weight": 0.5
+    },
+    {
+      "a": "873b13cb-c71a-4916-842e-d668816868c5",
+      "b": "a60c7fb8-2084-42dd-96fd-f7b6b8034002",
+      "id": "01482026-b066-4359-9f08-5b330a06dd28",
+      "weight": 1.0
+    },
+    {
+      "a": "a60c7fb8-2084-42dd-96fd-f7b6b8034002",
+      "b": "bb2df702-54e4-46f2-8615-403d1a2699a6",
+      "id": "a3967099-bffa-456b-acfb-929ea6c5e830",
+      "weight": 0.5
+    },
+    {
+      "a": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+      "b": "7d858eb4-c9a7-4b91-8297-bebdf7626529",
+      "id": "7636c0ce-0a68-4798-83de-4d58483e0adc",
+      "weight": 0.5
+    },
+    {
+      "a": "2c1d52f9-1a76-4cfa-a56d-f373048abf69",
+      "b": "c27e90fd-3aba-4a56-a91d-ca24b77624b0",
+      "id": "3ee900bf-27e2-4c0f-a024-74d4d2750dd3",
+      "weight": 0.8
+    }
+  ],
+  "version": 1,
+  "views": {}
+}

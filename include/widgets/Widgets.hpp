@@ -15,6 +15,7 @@
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/stack.h>
 #include <gtkmm/stacksidebar.h>
+#include <gtkmm/togglebutton.h>
 
 // The wrapper aliases. Widen on demand, not for symmetry (CANON). Each line is
 // the whole cost of making a GTK widget name-mandatory in Noodle's app code.
@@ -34,5 +35,6 @@ using Scale          = Named<Gtk::Scale>;
 using ScrolledWindow = Named<Gtk::ScrolledWindow>;
 using Stack          = Named<Gtk::Stack>;
 using StackSidebar   = Named<Gtk::StackSidebar>;
+using ToggleButton   = Named<Gtk::ToggleButton>;   // s005: the canvas toolbar's tools
 
 }  // namespace noodle::widgets

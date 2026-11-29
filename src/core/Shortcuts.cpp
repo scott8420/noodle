@@ -159,6 +159,17 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Mouse", "", {}, "Ctrl+scroll, pinch", "Zoom"},
         {"Mouse", "", {}, "Rest on an idea", "Its hint card: notes, threads, container"},
 
+        // ── Tools (s005) ──────────────────────────────────────────────────────
+        // Doc-only: the canvas hears these (CanvasView_input.cpp); the toolbar
+        // on the canvas's left edge shows which tool is on.
+        {"Tools", "", {}, "V", "Select and move (the usual tool)"},
+        {"Tools", "", {}, "B", "Band select: drag a box from anywhere, even over an idea"},
+        {"Tools", "", {}, "H", "Pan: the left button moves the camera"},
+        {"Tools", "", {}, "T", "Thread: drag from one idea to another (no Shift)"},
+        {"Tools", "", {}, "1  /  2  /  3", "Place a core / part / embellishment with the next click"},
+        {"Tools", "", {}, "4  /  5", "Place a cloud / container with the next click"},
+        {"Tools", "", {}, "Esc", "Back to Select"},
+
     };
     return kReg;
 }

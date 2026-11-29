@@ -268,6 +268,32 @@ void CanvasView::fit() {
     queue_draw();
 }
 
+void CanvasView::zoom_step(double factor) {
+    zoom_at(factor, get_width() / 2.0, get_height() / 2.0);
+}
+
+void CanvasView::set_tool(Tool t, Stamp stamp) {
+    if (t == m_tool && (t != Tool::Place || stamp == m_stamp)) return;
+    if (m_drag != Drag::None) cancel_drag();
+    m_tool = t;
+    if (t == Tool::Place) m_stamp = stamp;
+    update_cursor();
+    m_tool_changed.emit();
+    queue_draw();
+}
+
+void CanvasView::update_cursor() {
+    if (m_drag == Drag::Pan) { set_cursor("grabbing"); return; }
+    const bool over = !m_hover.empty() || !m_hover_thread.empty();
+    switch (m_tool) {
+        case Tool::Pan:   set_cursor("grab"); break;
+        case Tool::Band:  set_cursor("crosshair"); break;
+        case Tool::Place: set_cursor(over && m_hover.empty() ? "default" : "copy"); break;
+        case Tool::Link:  set_cursor(m_hover.empty() ? "crosshair" : "alias"); break;
+        default:          set_cursor(over ? "pointer" : "default"); break;
+    }
+}
+
 void CanvasView::reset_zoom() {
     zoom_at(1.0 / zoom(), get_width() / 2.0, get_height() / 2.0);
 }
@@ -326,6 +352,21 @@ void CanvasView::add_at(double wx, double wy, const Uuid& container) {
     // Made off a container: inside it, a Part, no thread (model.md #4, #6).
     const Uuid id = model::verbs::add_idea(m_journal, m_map,
         {.title = "New idea", .from = container, .view = kView, .at = model::Vec3{wx, wy, 0}});
+    if (id.empty()) return;
+    m_scene.reset();
+    select({id});
+    m_journal.reselect(selection_keys());
+    open_editor(id);
+}
+
+void CanvasView::place_at(double wx, double wy, const Uuid& container) {
+    // The Place tool: one step, like a double-click, but of the stamp's kind
+    // and shape (chosen, so never re-guessed). The tool is one-shot.
+    const auto st = m_stamp;
+    set_tool(Tool::Select);
+    const Uuid id = model::verbs::add_idea(m_journal, m_map,
+        {.title = "New " + std::string(model::kind_name(st.kind)), .container = container,
+         .kind = st.kind, .shape = st.shape, .view = kView, .at = model::Vec3{wx, wy, 0}});
     if (id.empty()) return;
     m_scene.reset();
     select({id});

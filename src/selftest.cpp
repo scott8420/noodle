@@ -31,6 +31,9 @@ namespace core = noodle::core;
 void model_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
 // src/selftest_layout.cpp -- M3, the layout engine.
 void layout_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
+// src/selftest_example.cpp -- s005, the HSV example map.
+void example_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
+bool write_hsv_example(const std::string& dir);
 
 namespace {
 int g_pass = 0, g_fail = 0;
@@ -82,7 +85,13 @@ void roundtrip(const std::vector<core::FlatLine>& flat,
 }
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    // s005: regenerate the shipped example from model::examples::build_hsv.
+    if (argc == 3 && std::string(argv[1]) == "--write-hsv") {
+        const bool ok = write_hsv_example(argv[2]);
+        std::cout << (ok ? "wrote " : "could not write ") << argv[2] << "/map.json\n";
+        return ok ? 0 : 1;
+    }
     std::cout << "noodle_selftest -- core stones + the model (M1)\n";
 
     // ── Undo -- the one door, two pictures, gestures, merging (s046) ──────────
@@ -432,6 +441,9 @@ int main() {
 
     // ── M3: the layout engine (src/selftest_layout.cpp) ─────────────────────
     layout_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
+
+    // ── s005: the HSV example (src/selftest_example.cpp) ────────────────────
+    example_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
 
     std::cout << "-----------------------------------------------\n";
     std::cout << g_pass << " pass / " << g_fail << " fail\n";

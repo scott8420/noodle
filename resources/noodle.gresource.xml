@@ -13,5 +13,21 @@
 <gresources>
   <gresource prefix="/io/github/scott8420/Noodle/icons/scalable/apps">
     <file preprocess="xml-stripblanks" alias="noodle-logo-symbolic.svg">icons/scalable/apps/noodle-logo-symbolic.svg</file>
+    <!-- s005: the canvas toolbar's own symbolic icons (tools + shapes). -->
+    <file preprocess="xml-stripblanks" alias="noodle-shape-cloud-symbolic.svg">icons/scalable/apps/noodle-shape-cloud-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-shape-container-symbolic.svg">icons/scalable/apps/noodle-shape-container-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-shape-core-symbolic.svg">icons/scalable/apps/noodle-shape-core-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-shape-embellishment-symbolic.svg">icons/scalable/apps/noodle-shape-embellishment-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-shape-part-symbolic.svg">icons/scalable/apps/noodle-shape-part-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-tidy-symbolic.svg">icons/scalable/apps/noodle-tidy-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-tool-band-symbolic.svg">icons/scalable/apps/noodle-tool-band-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-tool-pan-symbolic.svg">icons/scalable/apps/noodle-tool-pan-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-tool-select-symbolic.svg">icons/scalable/apps/noodle-tool-select-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-tool-thread-symbolic.svg">icons/scalable/apps/noodle-tool-thread-symbolic.svg</file>
+  </gresource>
+  <!-- s005: the shipped example map, opened from File > Open Example (read
+       straight out of the binary, so it works installed or not). -->
+  <gresource prefix="/io/github/scott8420/Noodle/examples">
+    <file alias="HSV.noodle/map.json">examples/HSV.noodle/map.json</file>
   </gresource>
 </gresources>

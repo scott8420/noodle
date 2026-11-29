@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- s005 toolbar icon: currentColor so GTK recolours it (symbolic). -->
+  <path fill="currentColor" d="M4.5 13a3.5 3.5 0 0 1-0.6-6.95a4.5 4.5 0 0 1 8.6-0.9a3.5 3.5 0 0 1-0.5 7.85z"/>
+</svg>

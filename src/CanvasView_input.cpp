@@ -31,7 +31,11 @@
 //   right / middle drag     pan;  scroll pans, Ctrl+scroll or pinch zooms
 //   Tab   new idea off the selection     N  new free idea      L  link two
 //   Enter / F2  edit     Delete  delete     arrows  nudge     Home  fit
-//   Esc   cancel a drag, else clear the selection
+//   Esc   cancel a drag, else back to Select, else clear the selection
+//
+// s005 -- the tools (the toolbar, or a key; see CanvasView.hpp):
+//   V Select   B Band   H Pan   T Thread   1..5 place a Core / Part /
+//   Embellishment / Cloud / Container (one click, then back to Select)
 
 namespace noodle {
 
@@ -202,6 +206,7 @@ void CanvasView::close_editor() {   // the popover closed: what was typed become
 void CanvasView::on_press(int n, double x, double y) {
     grab_focus();
     if (n != 2) return;
+    if (m_tool == Tool::Pan || m_tool == Tool::Place) return;   // their click is their own
     double wx, wy;
     to_world(x, y, wx, wy);
     const auto& s = scene();
@@ -223,13 +228,35 @@ void CanvasView::on_drag_begin(double x, double y) {
     const bool shift = (st & Gdk::ModifierType::SHIFT_MASK) == Gdk::ModifierType::SHIFT_MASK;
     const bool ctrl  = (st & Gdk::ModifierType::CONTROL_MASK) == Gdk::ModifierType::CONTROL_MASK;
     m_press_toggle = shift || ctrl;
-    m_link_ok = shift && !ctrl;
+    m_link_ok = (shift || m_tool == Tool::Link) && !ctrl;
+
+    if (m_tool == Tool::Pan) {   // the hand: left drag is the camera
+        on_pan_begin(x, y);
+        m_drag = Drag::Pan;
+        update_cursor();
+        return;
+    }
 
     double wx, wy;
     to_world(x, y, wx, wy);
     const auto& s = scene();
     m_press_on = cv::hit(s, m_map, wx, wy);
     m_drag = Drag::Pending;
+    if (m_tool == Tool::Place) {
+        // Empty canvas, or a container's open floor: the click places there.
+        // On an idea (or a banner) it is an ordinary press.
+        const auto* on = m_press_on.empty() ? nullptr : m_map.idea(m_press_on);
+        if (!on) { m_place_in.clear(); m_drag = Drag::Place; return; }
+        if (on->kind == model::Kind::Container && wy >= s.box.at(m_press_on).y + cv::kBanner + 6) {
+            m_place_in = m_press_on;
+            m_drag = Drag::Place;
+            return;
+        }
+    }
+    if (m_tool == Tool::Band) {   // the band starts wherever the press is
+        if (!m_press_toggle) select({});
+        return;
+    }
     if (m_press_on.empty()) {
         const auto th = hit_thread(wx, wy);
         if (!th.empty()) { select_thread(th); m_drag = Drag::None; return; }
@@ -252,7 +279,7 @@ void CanvasView::on_drag_update(double dx, double dy) {
     m_py = m_y0 + dy;
     if (m_drag == Drag::Pending) {
         if (std::hypot(dx, dy) < 4) return;
-        if (m_press_on.empty()) {
+        if (m_press_on.empty() || m_tool == Tool::Band) {
             m_drag = Drag::Band;
         } else if (m_link_ok) {
             m_drag = Drag::Link;
@@ -294,6 +321,7 @@ void CanvasView::on_drag_update(double dx, double dy) {
             break;
         }
         case Drag::Band: queue_draw(); break;
+        case Drag::Pan:  on_pan_update(dx, dy); break;
         default: break;
     }
 }
@@ -306,6 +334,18 @@ void CanvasView::on_drag_end(double dx, double dy) {
     const Drag was = m_drag;
     m_drag = Drag::None;
     switch (was) {
+        case Drag::Pan:
+            update_cursor();
+            break;
+        case Drag::Place:
+            // A click, not a drag (a drag that wanders off is a change of mind).
+            if (std::hypot(dx, dy) < 8) {
+                double px, py;
+                to_world(m_x0, m_y0, px, py);
+                place_at(px, py, m_place_in);
+            }
+            m_place_in.clear();
+            break;
         case Drag::Move: {
             // The drop: the top of what moved (ideas whose container did not
             // move with them) goes into the frame under the pointer, or out to
@@ -369,6 +409,7 @@ void CanvasView::cancel_drag() {
     if (m_drag == Drag::None) return;
     if (m_drag == Drag::Move) m_journal.cancel();   // every pin back, no step
     m_drag = Drag::None;
+    m_place_in.clear();
     m_moving.clear();
     m_start.clear();
     m_frozen.clear();
@@ -421,7 +462,7 @@ void CanvasView::on_motion(double x, double y) {
     if (h == m_hover && ht == m_hover_thread) return;
     m_hover = h;
     m_hover_thread = ht;
-    set_cursor(h.empty() && ht.empty() ? "default" : "pointer");
+    update_cursor();
     // The hint card follows the pointer after it rests (R1.5).
     m_hint.clear();
     m_hint_timer.disconnect();
@@ -470,6 +511,7 @@ bool CanvasView::on_key(guint keyval, guint, Gdk::ModifierType state) {
         case GDK_KEY_Escape:
             if (!none) return false;
             if (m_drag != Drag::None) { cancel_drag(); return true; }
+            if (m_tool != Tool::Select) { set_tool(Tool::Select); return true; }
             if (has_selection()) { select({}); return true; }
             return false;   // the window's Esc (drawers) gets it
         case GDK_KEY_Delete: case GDK_KEY_KP_Delete: case GDK_KEY_BackSpace:
@@ -500,6 +542,16 @@ bool CanvasView::on_key(guint keyval, guint, Gdk::ModifierType state) {
                 select(all);
             }
             return true;
+        // s005: the tools (the toolbar shows which is on).
+        case GDK_KEY_v: if (!none) return false; set_tool(Tool::Select); return true;
+        case GDK_KEY_b: if (!none) return false; set_tool(Tool::Band);   return true;
+        case GDK_KEY_h: if (!none) return false; set_tool(Tool::Pan);    return true;
+        case GDK_KEY_t: if (!none) return false; set_tool(Tool::Link);   return true;
+        case GDK_KEY_1: if (!none) return false; set_tool(Tool::Place, {model::Kind::Core, model::Shape::Globe}); return true;
+        case GDK_KEY_2: if (!none) return false; set_tool(Tool::Place, {model::Kind::Part, model::Shape::Rounded}); return true;
+        case GDK_KEY_3: if (!none) return false; set_tool(Tool::Place, {model::Kind::Embellishment, model::Shape::Rect}); return true;
+        case GDK_KEY_4: if (!none) return false; set_tool(Tool::Place, {model::Kind::Part, model::Shape::Cloud}); return true;
+        case GDK_KEY_5: if (!none) return false; set_tool(Tool::Place, {model::Kind::Container, model::Shape::Box}); return true;
         case GDK_KEY_Home:
             if (!none) return false;
             fit();

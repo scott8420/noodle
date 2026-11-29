@@ -44,6 +44,10 @@ inline const char* NOODLE_CSS = R"CSS(
     .drawer-panel.right { border-left: 1px solid alpha(currentColor, 0.15);
                           box-shadow: -2px 0 10px alpha(black, 0.25); }
 
+    /* s005: the canvas toolbar -- a floating OSD card of flat icon buttons. */
+    .canvas-toolbar { padding: 6px; border-radius: 12px; }
+    .canvas-toolbar button { min-width: 34px; min-height: 34px; padding: 0; }
+
     /* Transparent click-away catcher; shown only while a drawer is open. */
     .drawer-scrim { background-color: transparent; }
 )CSS";

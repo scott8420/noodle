@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- s005 toolbar icon: currentColor so GTK recolours it (symbolic). -->
+  <path fill="currentColor" fill-rule="evenodd" d="M3 1.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zm-0.5 4.5v6.5a0.5 0.5 0 0 0 0.5 0.5h10a0.5 0.5 0 0 0 0.5-0.5v-6.5z"/>
+  <rect fill="currentColor" x="4" y="8" width="5" height="3" rx="1"/>
+</svg>

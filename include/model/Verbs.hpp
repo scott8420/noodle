@@ -28,6 +28,9 @@ struct NewIdea {
     std::optional<Uuid> container{}; // nullopt: from's container (or `from` itself if
                                      // it is a Container), else the top level
     std::optional<Kind> kind{};      // nullopt: guess_kind(from)
+    // s005: the toolbar's shape tools. nullopt: the kind's default shape; a
+    // shape that does not fit the kind is mapped across (fit_shape).
+    std::optional<Shape> shape{};
     double              weight = 1;  // the joining thread's weight
     // s003: where it lands. With both set, the idea is pinned at `at` in
     // `view` IN THE SAME STEP (a double-click on the canvas is one undo).

@@ -89,7 +89,12 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
             "Click a thread, then <b>+</b> / <b>-</b> for its weight.\n\n"
             "<b>Right-drag</b> or scroll to pan; <b>Ctrl+scroll</b> to zoom; "
             "<b>Home</b> fits the map.\n\n"
-            "Rest the pointer on an idea for its hint card.\n\n"
+            "The <b>toolbar</b> on the left: select, band select, pan, thread, then "
+            "shapes -- pick one and click the canvas to place it -- then zoom, fit, tidy. "
+            "Keys: <b>V B H T</b>, <b>1</b>-<b>5</b>; <b>Esc</b> goes back to select.\n\n"
+            "File \u203a <b>Open Example</b> \u203a HSV Colour Model shows every kind, "
+            "weights and containers.\n\n"
+                        "Rest the pointer on an idea for its hint card.\n\n"
             "Every change undoes with <b>Ctrl+Z</b>. All keys: <b>Ctrl+?</b>");
         m_left_panel.append(*title);
         m_left_panel.append(*body);
@@ -154,6 +159,7 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
     m_overlay.add_overlay(m_scrim);
     m_overlay.add_overlay(m_left_tab);
     m_overlay.add_overlay(m_right_tab);
+    m_overlay.add_overlay(m_toolbar);      // s005: under the drawers, so an open drawer covers it
     m_overlay.add_overlay(m_left_drawer);
     m_overlay.add_overlay(m_right_drawer);
 }
@@ -166,6 +172,10 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone: hamburger model
     file->append("Open\u2026", "win.open");
     m_recents_menu = Gio::Menu::create();
     file->append_submenu("Open Recent", m_recents_menu);
+    // s005: the shipped example, read out of the binary (model::examples).
+    auto examples = Gio::Menu::create();
+    examples->append("HSV Colour Model", "win.open-example");
+    file->append_submenu("Open Example", examples);
     file->append("Save", "win.save");
     file->append("Save As\u2026", "win.save-as");
     menu->append_section(file);

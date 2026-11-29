@@ -3,6 +3,7 @@
 #include "model/Map.hpp"     // s002 (M1): the map + its undo journal
 #include "core/Drawers.hpp"  // the edge-drawer stone: which one is open
 #include "CanvasView.hpp"    // s003 (M2): the canvas
+#include "CanvasToolbar.hpp" // s005: the tool strip on it
 
 #include <gtkmm/applicationwindow.h>
 #include <giomm/menu.h>
@@ -89,6 +90,7 @@ private:
     void on_open();                              // category: handler: pick a .noodle folder
     void on_save();                              // category: handler: to its bundle, or Save As if it has none
     void on_save_as();                           // category: handler: pick a name -> <name>.noodle
+    void on_open_example();                      // category: handler: File > Open Example > HSV (asks first if unsaved)
     void on_tidy();                              // category: handler: forget the canvas's hand positions (a step)
     bool on_close_request() override;            // category: handler: unsaved changes? ask
     // The edge-drawer stone. core::Drawers decides; apply_drawers paints.
@@ -102,6 +104,7 @@ private:
     std::string recents_file() const;             // category: helper: the XDG path (UI-side resolution)
     void load_starter();                          // category: helper: the Colour example (loaded, not a step)
     bool open_bundle(const std::filesystem::path& dir);   // category: helper: load, or say why not
+    bool open_example();                          // category: helper: the HSV map out of the gresource (unsaved, no bundle)
     bool save_to(const std::filesystem::path& dir);       // category: helper: write, or say why not
     void after_replace();                         // category: helper: a new document -- journal, canvas, title
     void confirm_discard(std::function<void()> then);     // category: helper: "Save changes?" before losing them
@@ -130,6 +133,7 @@ private:
     model::Map            m_map;
     model::MapJournal     m_journal{m_map};
     CanvasView            m_canvas{m_map, m_journal};
+    CanvasToolbar         m_toolbar{m_canvas};   // s005: floats on the canvas (overlay)
     std::filesystem::path m_doc;               // the map's bundle; empty = never saved
     bool                  m_dirty = false;     // a step since the last save / open / new
     bool                  m_closing = false;   // the close-request answer was "discard" / saved

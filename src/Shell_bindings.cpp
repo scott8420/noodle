@@ -22,6 +22,7 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     add_action("save",          sigc::mem_fun(*this, &Shell::on_save));
     add_action("save-as",       sigc::mem_fun(*this, &Shell::on_save_as));
     add_action("tidy",          sigc::mem_fun(*this, &Shell::on_tidy));
+    add_action("open-example",  sigc::mem_fun(*this, &Shell::on_open_example));
     add_action("fit",           [this] { m_canvas.fit(); });
     add_action("dump-registry", sigc::mem_fun(*this, &Shell::on_dump_registry));
     add_action("about",         sigc::mem_fun(*this, &Shell::on_about));

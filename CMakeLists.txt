@@ -48,6 +48,8 @@ add_library(noodle_model STATIC
     src/model/Layout_containers.cpp
     src/model/io/Json.cpp
     src/model/io/Bundle.cpp
+    # s005: the maps that ship (the HSV example)
+    src/model/Examples.cpp
 )
 target_include_directories(noodle_model PUBLIC include)
 target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -59,9 +61,12 @@ add_executable(noodle_selftest
     src/selftest.cpp
     src/selftest_model.cpp
     src/selftest_layout.cpp
+    src/selftest_example.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
+# s005: the selftest checks the shipped example against the model's build of it.
+target_compile_definitions(noodle_selftest PRIVATE NOODLE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # ── App resources (gresource) -- the RESOURCE-PIPELINE paradigm ────────────────
 # glib-compile-resources embeds resources/noodle.gresource.xml into a C source;
@@ -75,7 +80,8 @@ find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
 set(NOODLE_GRESOURCE_XML "${CMAKE_CURRENT_SOURCE_DIR}/resources/noodle.gresource.xml")
 set(NOODLE_RESOURCES_C   "${CMAKE_CURRENT_BINARY_DIR}/noodle-resources.c")
 file(GLOB NOODLE_RESOURCE_FILES
-     "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/scalable/apps/*.svg")
+     "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/scalable/apps/*.svg"
+     "${CMAKE_CURRENT_SOURCE_DIR}/resources/examples/*/map.json")
 add_custom_command(
     OUTPUT  "${NOODLE_RESOURCES_C}"
     COMMAND "${GLIB_COMPILE_RESOURCES}"
@@ -108,6 +114,8 @@ add_executable(noodle
     src/CanvasView.cpp
     src/CanvasView_draw.cpp
     src/CanvasView_input.cpp
+    # s005: the vertical tool strip on the canvas
+    src/CanvasToolbar.cpp
     src/AboutWindow.cpp
     src/ShortcutsDialog.cpp
     src/Registry.cpp

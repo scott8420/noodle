@@ -3,6 +3,9 @@
 #include "core/Recents.hpp"
 #include "model/io/Bundle.hpp"
 #include "Log.hpp"
+#include "model/Examples.hpp"
+#include "model/io/Json.hpp"
+#include <giomm/resource.h>
 
 #include <gtkmm/label.h>
 #include <gtkmm/alertdialog.h>
@@ -132,6 +135,35 @@ bool Shell::open_bundle(const std::filesystem::path& dir) {  // helper
     return true;
 }
 
+// s005: the HSV example, from the copy compiled into the binary (the shipped
+// resources/examples/HSV.noodle, which the selftest proves equals
+// model::examples::build_hsv). It opens like a new, never-saved map: Save asks
+// for a name, so the example itself is never written over.
+bool Shell::open_example() {  // helper
+    std::string text;
+    try {
+        const auto bytes = Gio::Resource::lookup_data_global(model::examples::kHsvResource);
+        gsize n = 0;
+        const auto* p = static_cast<const char*>(bytes->get_data(n));
+        text.assign(p, n);
+    } catch (const Glib::Error& e) {
+        show_error("Can't open the example", e.what());
+        return false;
+    }
+    {
+        model::Map probe;
+        const auto r = model::io::from_json(probe, text);
+        if (!r.ok) { show_error("Can't open the example", r.error); return false; }
+    }
+    model::io::from_json(m_map, text);   // a load (Map::Loading), not a step
+    m_doc.clear();
+    after_replace();
+    m_canvas.fit();
+    if (auto lg = log::get(log::Area::Io))
+        lg->info("opened the HSV example: {} ideas, {} threads", m_map.idea_count(), m_map.thread_count());
+    return true;
+}
+
 bool Shell::save_to(const std::filesystem::path& dir) {  // helper
     // `from`: where the map's images live now -- the old bundle on Save As.
     const auto r = model::io::save(m_map, dir, m_doc);
@@ -198,7 +230,11 @@ void Shell::show_error(const std::string& heading, const std::string& detail) { 
 
 // "• Novel — Noodle": the bundle's name, a dot while there are unsaved steps.
 void Shell::update_title() {  // helper
-    const std::string name = m_doc.empty() ? std::string("Untitled") : m_doc.stem().string();
+    // s005: a map that was never saved goes by its own title (the example),
+    // else "Untitled".
+    const std::string name = !m_doc.empty()        ? m_doc.stem().string()
+                           : !m_map.title().empty() ? m_map.title()
+                                                    : std::string("Untitled");
     set_title((m_dirty ? "\u2022 " : "") + name + " \u2014 Noodle");
 }
 
