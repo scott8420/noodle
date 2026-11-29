@@ -16,11 +16,16 @@
 //   scroll               dolly in / out
 //   click                select (Ctrl / Shift: add or remove); empty: clear
 //   double-click         an idea: bring it to the centre (the wormhole, R4.5);
+//                        a container: fly inside it (M5, R3.5);
 //                        empty space: fit
+//   scroll out           inside a container, far enough out: up a level
 //   keys                 Home fit, + / - dolly, arrows orbit, Enter refocus,
-//                        S / R Sphere / Rings, Esc clear the selection
-// Nothing here is a step: M4's space is for looking and travelling; edits
-// stay on the canvas.
+//                        S / R Sphere / Rings, Esc clear the selection (none
+//                        selected: up a level), Backspace up a level,
+//                        Delete delete the selection (one step)
+// Only Delete is a step; the rest is looking and travelling. Inside a
+// container only what is inside it can be picked, and a member too small on
+// screen to be shown (LOD) is picked as its container.
 
 namespace noodle {
 
@@ -109,7 +114,9 @@ void SpaceView::on_drag_end(double, double) {
 void SpaceView::on_double(int n, double x, double y) {
     if (n != 2) return;
     const Uuid hit = pick_at(x, y);
-    if (hit.empty()) fit();
+    const auto* i = m_map.idea(hit);
+    if (!i) fit();
+    else if (i->kind == model::Kind::Container) enter(hit);   // M5: in you go
     else refocus(hit);
 }
 
@@ -123,7 +130,13 @@ void SpaceView::on_motion(double x, double y) {
 }
 
 bool SpaceView::on_scroll(double, double dy) {
-    dolly(std::pow(1.12, dy));
+    const double f = std::pow(1.12, dy);
+    // M5 (R3.5): inside a container, scrolling well out of it climbs a level.
+    if (!m_scope.empty() && dy > 0 && !m_tween && sp::leaves(cam().distance * f, fitted().distance)) {
+        leave();
+        return true;
+    }
+    dolly(f);
     return true;
 }
 
@@ -145,8 +158,17 @@ bool SpaceView::on_key(guint keyval, guint, Gdk::ModifierType state) {
         case GDK_KEY_s: case GDK_KEY_S: set_mode(Mode::Sphere); return true;
         case GDK_KEY_r: case GDK_KEY_R: set_mode(Mode::Rings); return true;
         case GDK_KEY_Escape:
+            if (!m_sel.empty()) select({});
+            else if (!m_scope.empty()) leave();
+            else return false;
+            return true;
+        case GDK_KEY_BackSpace:
+            if (m_scope.empty()) return false;
+            leave();
+            return true;
+        case GDK_KEY_Delete: case GDK_KEY_KP_Delete:
             if (m_sel.empty()) return false;
-            select({});
+            delete_selection();
             return true;
         default: return false;
     }
@@ -165,7 +187,12 @@ Uuid SpaceView::pick_at(double x, double y) {
     const auto eye = sp::eye(c);
     glm::vec3 d = glm::vec3(far) - glm::vec3(float(eye.x), float(eye.y), float(eye.z));
     d = glm::normalize(d);
-    return sp::pick(s, eye, {d.x, d.y, d.z}, sp::basis(c));
+    // M5: inside a scope only its members; members of a container too small
+    // on screen fall through to the container; never the scope itself.
+    update_lod();
+    return sp::pick(s, eye, {d.x, d.y, d.z}, sp::basis(c), [this](const Uuid& id) {
+        return id != m_scope && sp::inside(m_map, id, m_scope) && visibility(id) >= 0.5;
+    });
 }
 
 }  // namespace noodle

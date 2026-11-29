@@ -66,7 +66,7 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     // change; every write redraws the canvas. A journal change after the last
     // save is what "unsaved" means.
     m_map.set_door([this] { return m_journal.open(); });
-    m_map.set_on_change([this] { m_canvas.map_changed(); m_space.map_changed(); });
+    m_map.set_on_change([this] { m_canvas.map_changed(); m_space.map_changed(); m_space_crumbs.set_active(m_in_space); });
     m_journal.set_selection_source([this] { return view_selection(); });
     // s006: a new focus in Space (navigation, not a step) re-forms the canvas too.
     m_space.signal_focus_changed().connect([this] { m_canvas.map_changed(); });

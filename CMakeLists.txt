@@ -141,6 +141,7 @@ add_executable(noodle
     src/SpaceView_camera.cpp
     src/SpaceView_text.cpp
     src/SpaceToolbar.cpp
+    src/SpaceCrumbs.cpp
     src/AboutWindow.cpp
     src/ShortcutsDialog.cpp
     src/Registry.cpp

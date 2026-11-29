@@ -83,8 +83,70 @@ const SpaceView::Face& SpaceView::face(const model::Idea& i, bool label) {
     return f;
 }
 
+// M5 (R3.6, "full text close"): the idea's notes on a small dark card that
+// hangs under its face when the block is big on screen. Up to six lines,
+// wrapped to the block's text column, ellipsized. nullptr: no notes.
+const SpaceView::Face* SpaceView::notes_face(const model::Idea& i) {
+    if (i.notes.empty()) return nullptr;
+    Face& f = m_notes[i.id];
+    if (f.tex && f.key == i.notes) return &f;
+
+    auto lay = create_pango_layout(Glib::ustring(i.notes));
+    Pango::FontDescription fd("Sans 8.5");
+    lay->set_font_description(fd);
+    lay->set_width(int(paint::kWrap * PANGO_SCALE));
+    lay->set_wrap(Pango::WrapMode::WORD_CHAR);
+    lay->set_ellipsize(Pango::EllipsizeMode::END);
+    lay->set_height(-6);   // at most six lines
+    int tw = 0, th = 0;
+    lay->get_pixel_size(tw, th);
+    constexpr double kPad = 7;
+    const double cw = tw + 2 * kPad + 2 * kMargin, ch = th + 2 * kPad + 2 * kMargin;
+    const int pw = std::max(1, int(std::ceil(cw * kScale))), ph = std::max(1, int(std::ceil(ch * kScale)));
+
+    auto surf = Cairo::ImageSurface::create(Cairo::Surface::Format::ARGB32, pw, ph);
+    {
+        auto cr = Cairo::Context::create(surf);
+        cr->scale(kScale, kScale);
+        const model::canvas::Rect card{kMargin, kMargin, tw + 2 * kPad, th + 2 * kPad};
+        paint::rounded(cr, card, 6);
+        paint::set(cr, paint::kBg, 0.86);
+        cr->fill_preserve();
+        paint::set(cr, paint::kind_colour(i), 0.55);
+        cr->set_line_width(1);
+        cr->stroke();
+        paint::set(cr, paint::kText, 0.88);
+        cr->move_to(kMargin + kPad, kMargin + kPad);
+        lay->show_in_cairo_context(cr);
+    }
+    surf->flush();
+
+    std::vector<unsigned char> px(std::size_t(pw) * ph * 4);
+    const unsigned char* src = surf->get_data();
+    const int stride = surf->get_stride();
+    for (int y = 0; y < ph; ++y)
+        for (int x = 0; x < pw; ++x) {
+            const unsigned char* sp = src + y * stride + x * 4;
+            unsigned char* d = px.data() + (std::size_t(y) * pw + x) * 4;
+            d[0] = sp[2]; d[1] = sp[1]; d[2] = sp[0]; d[3] = sp[3];
+        }
+    if (!f.tex) glGenTextures(1, &f.tex);
+    glBindTexture(GL_TEXTURE_2D, f.tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, pw, ph, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    f.key = i.notes;
+    f.w = cw / kPxPerUnit;
+    f.h = ch / kPxPerUnit;
+    return &f;
+}
+
 void SpaceView::drop_faces() {
-    for (auto* cache : {&m_faces, &m_labels}) {
+    for (auto* cache : {&m_faces, &m_labels, &m_notes}) {
         for (auto& [id, f] : *cache)
             if (f.tex) glDeleteTextures(1, &f.tex);
         cache->clear();

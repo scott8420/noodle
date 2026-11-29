@@ -48,6 +48,10 @@ inline const char* NOODLE_CSS = R"CSS(
     .canvas-toolbar { padding: 6px; border-radius: 12px; }
     .canvas-toolbar button { min-width: 34px; min-height: 34px; padding: 0; }
 
+    /* s007: the Space view's breadcrumb -- a small OSD card, top centre. */
+    .space-crumbs { padding: 3px 4px; border-radius: 10px; }
+    .space-crumbs button { min-height: 28px; padding: 0 8px; }
+
     /* Transparent click-away catcher; shown only while a drawer is open. */
     .drawer-scrim { background-color: transparent; }
 )CSS";

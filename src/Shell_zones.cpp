@@ -119,7 +119,8 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
             "Keys: <b>V B H T</b>, <b>1</b>-<b>5</b>; <b>Esc</b> goes back to select.\n\n"
             "<b>Space</b> (top right, or <b>Ctrl+2</b>): the map in 3D around its focus. "
             "Drag to orbit, right-drag to pan, scroll to come closer; double-click an idea "
-            "to bring it to the centre. The toolbar switches Sphere and Rings. "
+            "to bring it to the centre; double-click a container to fly inside it, "
+            "<b>Backspace</b> to come back out. The toolbar switches Sphere and Rings. "
             "<b>Ctrl+1</b> is back to the canvas.\n\n"
             "File \u203a <b>Open Example</b> \u203a HSV Colour Model shows every kind, "
             "weights and containers.\n\n"
@@ -191,6 +192,8 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
     m_overlay.add_overlay(m_toolbar);      // s005: under the drawers, so an open drawer covers it
     m_overlay.add_overlay(m_space_toolbar);   // s006: shown instead of the canvas's in Space
     m_space_toolbar.set_visible(false);
+    m_overlay.add_overlay(m_space_crumbs);    // s007: the breadcrumb, only inside a container
+    m_space_crumbs.set_active(false);
     m_overlay.add_overlay(m_left_drawer);
     m_overlay.add_overlay(m_right_drawer);
 }

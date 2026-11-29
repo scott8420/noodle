@@ -20,6 +20,11 @@
 //                selection's threads glowing, the rest dimmed while one is held
 //   blocks       billboards (the canvas's own block as a texture), far first,
 //                faded by hop (R4.1, R4.6) and a little by depth
+// M5 (s007): level of detail by size on screen (R3.6) -- a far block is a dot
+// of its kind's colour, a near one its face, a close one its face and a notes
+// card; a container too small on screen shows its banner only, its members
+// fade in as it nears and ribbons to them are pulled into it. Inside a scope
+// (a container you flew into) everything outside it is faint (R3.5).
 // One VAO, one stream VBO; each pass uploads its vertices and draws.
 // Bloom and depth of field are the M6 wow pass (ARCHITECTURE), not here.
 
@@ -29,6 +34,8 @@ namespace sp = model::space;
 using model::Uuid;
 
 namespace {
+
+constexpr float kFovY = 0.785398163f;   // 45 degrees, as SpaceView_camera.cpp
 
 // Attribute slots, shared by every program (bound before link).
 enum : GLuint { A0 = 0, A1 = 1, A2 = 2, A3 = 3 };
@@ -85,6 +92,7 @@ const char* kBallVs = R"(
 in vec3 a0; in vec2 a1; in vec2 a2; in vec4 a3;
 uniform mat4 uVP; uniform vec3 uRight; uniform vec3 uUp;
 out vec2 vC; out vec4 vCol;
+// (uSolid: 0 = a glass ball with a rim, 1 = a solid dot -- the far LOD)
 void main() {
     vC = a1; vCol = a3;
     gl_Position = uVP * vec4(a0 + (uRight * a1.x + uUp * a1.y) * a2.x, 1.0);
@@ -92,11 +100,13 @@ void main() {
 const char* kBallFs = R"(
 in vec2 vC; in vec4 vCol;
 out vec4 frag;
+uniform float uSolid;
 void main() {
     float r2 = dot(vC, vC);
     if (r2 > 1.0) discard;
     float rim = pow(r2, 3.0);
-    float a = vCol.a * (0.10 + 0.55 * rim) * (1.0 - smoothstep(0.94, 1.0, r2));
+    float body = mix(0.10 + 0.55 * rim, 1.0 - 0.35 * r2, uSolid);
+    float a = vCol.a * body * (1.0 - smoothstep(mix(0.94, 0.55, uSolid), 1.0, r2));
     frag = vec4(vCol.rgb * a, a);
 })";
 
@@ -178,6 +188,58 @@ void uniforms(GLuint p, const glm::mat4& vp, const sp::Basis& b) {
 
 }  // namespace
 
+// ── M5: LOD + scope ─────────────────────────────────────────────────────────
+
+double SpaceView::px_of(double world, const model::Vec3& at) const {
+    const auto& c = cam();
+    const auto b = sp::basis(c);
+    const auto e = sp::eye(c);
+    const double depth = (at.x - e.x) * b.forward.x + (at.y - e.y) * b.forward.y + (at.z - e.z) * b.forward.z;
+    return sp::screen_px(world, depth, kFovY, std::max(get_height(), 1));
+}
+
+// Each container's members_shown for this frame, by its sphere's radius on
+// screen. The scope (and what holds it) is always open: you are inside.
+void SpaceView::update_lod() {
+    m_members.clear();
+    if (!m_scene) return;
+    for (const auto& [id, k] : m_scene->blocks) {
+        if (!k.container) continue;
+        const bool open = id == m_scope || (!m_scope.empty() && m_map.within(m_scope, id));
+        m_members[id] = open ? 1.0 : sp::members_shown(px_of(k.radius(), painted(id)));
+    }
+}
+
+double SpaceView::visibility(const Uuid& id) const {
+    double v = 1;
+    const auto* i = m_map.idea(id);
+    for (int guard = 0; i && !i->container.empty() && guard < 64; ++guard) {
+        if (i->container == m_scope) break;
+        if (auto it = m_members.find(i->container); it != m_members.end()) v *= it->second;
+        i = m_map.idea(i->container);
+    }
+    return v;
+}
+
+// A ribbon end inside small containers slides toward each container's centre,
+// innermost first, by how far it has faded: at banner-only it is the container.
+model::Vec3 SpaceView::anchor(const Uuid& id) const {
+    model::Vec3 p = painted(id);
+    const auto* i = m_map.idea(id);
+    for (int guard = 0; i && !i->container.empty() && guard < 64; ++guard) {
+        if (i->container == m_scope) break;
+        auto it = m_members.find(i->container);
+        if (it != m_members.end() && it->second < 1 && m_scene->blocks.contains(i->container))
+            p = sp::lerp(painted(i->container), p, it->second);
+        i = m_map.idea(i->container);
+    }
+    return p;
+}
+
+double SpaceView::scope_fade(const Uuid& id) const {
+    return sp::inside(m_map, id, m_scope) ? 1.0 : sp::kOutsideFade;
+}
+
 bool SpaceView::build_programs() {
     m_prog_bg     = program(m_es, kBgVs, kBgFs, "background");
     m_prog_bill   = program(m_es, kBillVs, kBillFs, "billboard");
@@ -208,7 +270,7 @@ bool SpaceView::on_render_gl(const Glib::RefPtr<Gdk::GLContext>&) {
         if (cam() == model::Camera{}) cam() = fitted();   // never looked at: frame it
     }
     // Faces of ideas that are gone.
-    for (auto* cache : {&m_faces, &m_labels})
+    for (auto* cache : {&m_faces, &m_labels, &m_notes})
         for (auto it = cache->begin(); it != cache->end();) {
             if (s.blocks.contains(it->first)) { ++it; continue; }
             if (it->second.tex) glDeleteTextures(1, &it->second.tex);
@@ -223,6 +285,7 @@ bool SpaceView::on_render_gl(const Glib::RefPtr<Gdk::GLContext>&) {
 
     draw_background();
     if (!s.blocks.empty()) {
+        update_lod();
         const glm::mat4 vp = view_proj();
         draw_containers(vp);
         draw_ribbons(vp);
@@ -264,7 +327,11 @@ void SpaceView::draw_containers(const glm::mat4& vp) {
         const auto* idea = m_map.idea(it.id);
         const auto col = paint::kind_colour(*idea);
         const bool sel = std::find(m_sel.begin(), m_sel.end(), it.id) != m_sel.end();
-        const float a = float(sp::fade(s.blocks.at(it.id).hop) * (sel ? 1.0 : (m_hover == it.id ? 0.85 : 0.6)));
+        // M5: the scope's own sphere is the wall around you -- faint; outside
+        // the scope faint too; inside a small container, as visible as it is.
+        const double world = it.id == m_scope ? 0.45 : scope_fade(it.id) * visibility(it.id);
+        const float a = float(sp::fade(s.blocks.at(it.id).hop) * (sel ? 1.0 : (m_hover == it.id ? 0.85 : 0.6)) * world);
+        if (a < 0.004f) continue;
         const float r = float(s.blocks.at(it.id).radius());
         for (const auto& cn : corners)
             v.insert(v.end(), {float(it.at.x), float(it.at.y), float(it.at.z), cn[0], cn[1], r, 0.f,
@@ -273,6 +340,7 @@ void SpaceView::draw_containers(const glm::mat4& vp) {
     }
     glUseProgram(m_prog_ball);
     uniforms(m_prog_ball, vp, b);
+    glUniform1f(glGetUniformLocation(m_prog_ball, "uSolid"), 0.f);
     stream(m_vbo, v, {3, 2, 2, 4});
     glDrawArrays(GL_TRIANGLES, 0, GLsizei(v.size() / 11));
 
@@ -282,11 +350,14 @@ void SpaceView::draw_containers(const glm::mat4& vp) {
     glUniform1i(glGetUniformLocation(m_prog_bill, "uTex"), 0);
     glActiveTexture(GL_TEXTURE0);
     for (const auto& it : items) {
+        if (it.id == m_scope) continue;   // the breadcrumb names where you are
+        const double world = scope_fade(it.id) * visibility(it.id);
+        if (world < 0.01) continue;
         const auto& f = face(*m_map.idea(it.id), true);
         const double r = s.blocks.at(it.id).radius();
         const model::Vec3 at{it.at.x + b.up.x * r * 0.95, it.at.y + b.up.y * r * 0.95, it.at.z + b.up.z * r * 0.95};
         const float hw = float(f.w / 2), hh = float(f.h / 2);
-        const float al = float(sp::fade(s.blocks.at(it.id).hop));
+        const float al = float(sp::fade(s.blocks.at(it.id).hop) * world);
         const float q[6][4] = {{-hw, -hh, 0, 1}, {hw, -hh, 1, 1}, {hw, hh, 1, 0}, {-hw, -hh, 0, 1}, {hw, hh, 1, 0}, {-hw, hh, 0, 0}};
         std::vector<float> lv;
         for (const auto& p : q) lv.insert(lv.end(), {float(at.x), float(at.y), float(at.z), p[0], p[1], p[2], p[3], al});
@@ -312,9 +383,11 @@ void SpaceView::draw_ribbons(const glm::mat4& vp) {
                          std::find(m_sel.begin(), m_sel.end(), r.b) != m_sel.end() ||
                          m_hover == r.a || m_hover == r.b;
         const double fa = std::min(sp::fade(s.blocks.at(r.a).hop), sp::fade(s.blocks.at(r.b).hop));
-        const float alpha = float(fa * (lit ? 0.95 : (any_sel ? 0.22 : 0.55)));
+        const double world = std::min(scope_fade(r.a), scope_fade(r.b));   // M5: faint if either end is outside
+        const float alpha = float(fa * world * (lit ? 0.95 : (any_sel ? 0.22 : 0.55)));
         const double width = std::clamp(0.035 + 0.03 * r.weight, 0.035, 0.22) * (lit ? 1.6 : 1.0);
-        const auto pa = painted(r.a), pb = painted(r.b);
+        const auto pa = anchor(r.a), pb = anchor(r.b);   // M5: pulled into small containers
+        if (alpha < 0.004f || (pa == pb)) continue;
         const auto pc = sp::lift(pa, pb);
         model::Vec3 prev_l, prev_r;
         glm::vec4 prev_c;
@@ -351,34 +424,76 @@ void SpaceView::draw_blocks(const glm::mat4& vp) {
     const auto& c = cam();
     const auto b = sp::basis(c);
     const auto eye = sp::eye(c);
-    struct Item { const model::Idea* idea; model::Vec3 at; double depth; int hop; };
+    const double vh = std::max(get_height(), 1);
+    struct Item { const model::Idea* idea; model::Vec3 at; double depth; double alpha; sp::Lod lod; };
     std::vector<Item> items;
+    const bool any_sel = !m_sel.empty();
     for (const auto& id : s.order) {
         const auto& k = s.blocks.at(id);
         if (k.container) continue;
         const auto at = painted(id);
         const double depth = (at.x - eye.x) * b.forward.x + (at.y - eye.y) * b.forward.y + (at.z - eye.z) * b.forward.z;
         if (depth <= 0.05) continue;   // behind the eye
-        items.push_back({m_map.idea(id), at, depth, k.hop});
+        const double world = scope_fade(id) * visibility(id);   // M5: scope + small containers
+        if (world < 0.004) continue;
+        const bool sel = std::find(m_sel.begin(), m_sel.end(), id) != m_sel.end();
+        const double depth_fade = std::clamp(1.3 - depth / (c.distance * 2.5), 0.55, 1.0);
+        double a = sp::fade(k.hop) * depth_fade;
+        if (any_sel && !sel && m_hover != id) a *= 0.7;
+        if (sel || m_hover == id) a = 1;
+        a *= world;
+        auto lod = sp::block_lod(sp::screen_px(k.h, depth, kFovY, vh));   // R3.6
+        if (sel || m_hover == id) { lod.face = 1; lod.dot = 0; }        // what you point at is never a dot
+        items.push_back({m_map.idea(id), at, depth, a, lod});
     }
     std::stable_sort(items.begin(), items.end(), [](const Item& x, const Item& y) { return x.depth > y.depth; });
+    if (items.empty()) return;
 
-    // One buffer for every quad; one draw per quad (each has its own texture).
-    std::vector<const Face*> faces;
+    // Far: dots of the kind's colour (one draw, the ball program solid).
+    {
+        std::vector<float> v;
+        const float corners[6][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
+        for (const auto& it : items) {
+            const float a = float(it.alpha * it.lod.dot);
+            if (a < 0.004f) continue;
+            const auto col = paint::kind_colour(*it.idea);
+            const float r = float(3.5 * 2 * it.depth * std::tan(kFovY / 2) / vh);   // ~3.5 px whatever the depth
+            for (const auto& cn : corners)
+                v.insert(v.end(), {float(it.at.x), float(it.at.y), float(it.at.z), cn[0], cn[1], r, 0.f,
+                                   float(col.r), float(col.g), float(col.b), a});
+        }
+        if (!v.empty()) {
+            glUseProgram(m_prog_ball);
+            uniforms(m_prog_ball, vp, b);
+            glUniform1f(glGetUniformLocation(m_prog_ball, "uSolid"), 1.f);
+            stream(m_vbo, v, {3, 2, 2, 4});
+            glDrawArrays(GL_TRIANGLES, 0, GLsizei(v.size() / 11));
+        }
+    }
+
+    // Faces, far first; close ones with their notes card underneath (R3.6:
+    // "full text close"). One buffer, one draw per quad (each has its texture).
+    std::vector<GLuint> tex;
     std::vector<float> v;
-    const bool any_sel = !m_sel.empty();
-    for (const auto& it : items) {
-        const Face& f = face(*it.idea, false);
-        faces.push_back(&f);
-        const bool sel = std::find(m_sel.begin(), m_sel.end(), it.idea->id) != m_sel.end();
-        const double depth_fade = std::clamp(1.3 - it.depth / (c.distance * 2.5), 0.55, 1.0);
-        double a = sp::fade(it.hop) * depth_fade;
-        if (any_sel && !sel && m_hover != it.idea->id) a *= 0.7;
-        if (sel || m_hover == it.idea->id) a = 1;
-        const float hw = float(f.w / 2), hh = float(f.h / 2);
+    auto quad = [&v](const model::Vec3& at, double w, double h, double a) {
+        const float hw = float(w / 2), hh = float(h / 2);
         const float q[6][4] = {{-hw, -hh, 0, 1}, {hw, -hh, 1, 1}, {hw, hh, 1, 0}, {-hw, -hh, 0, 1}, {hw, hh, 1, 0}, {-hw, hh, 0, 0}};
         for (const auto& p : q)
-            v.insert(v.end(), {float(it.at.x), float(it.at.y), float(it.at.z), p[0], p[1], p[2], p[3], float(a)});
+            v.insert(v.end(), {float(at.x), float(at.y), float(at.z), p[0], p[1], p[2], p[3], float(a)});
+    };
+    for (const auto& it : items) {
+        const double a = it.alpha * it.lod.face;
+        if (a < 0.004) continue;
+        const Face& f = face(*it.idea, false);
+        if (it.lod.notes > 0.004)
+            if (const Face* n = notes_face(*it.idea)) {
+                const double drop = f.h / 2 + n->h / 2 - 0.04;
+                const model::Vec3 at{it.at.x - b.up.x * drop, it.at.y - b.up.y * drop, it.at.z - b.up.z * drop};
+                quad(at, n->w, n->h, a * it.lod.notes);
+                tex.push_back(n->tex);
+            }
+        quad(it.at, f.w, f.h, a);
+        tex.push_back(f.tex);
     }
     if (v.empty()) return;
     glUseProgram(m_prog_bill);
@@ -386,8 +501,8 @@ void SpaceView::draw_blocks(const glm::mat4& vp) {
     glUniform1i(glGetUniformLocation(m_prog_bill, "uTex"), 0);
     glActiveTexture(GL_TEXTURE0);
     stream(m_vbo, v, {3, 2, 2, 1});
-    for (std::size_t k = 0; k < faces.size(); ++k) {
-        glBindTexture(GL_TEXTURE_2D, faces[k]->tex);
+    for (std::size_t k = 0; k < tex.size(); ++k) {
+        glBindTexture(GL_TEXTURE_2D, tex[k]);
         glDrawArrays(GL_TRIANGLES, GLint(k * 6), 6);
     }
 }

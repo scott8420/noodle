@@ -12,6 +12,16 @@
 //   * picking   -- a ray through a block hits it, a miss is "", the nearer of
 //                  two wins, a container is hit when no block is;
 //   * look      -- fade by hop, ease ends at 0 and 1.
+//
+// M5 (s007), containers in space:
+//   * scopes    -- path() is the breadcrumb (outermost first), inside() is
+//                  strict and "" holds everything, frame() takes in every
+//                  member, leaves() past kLeaveFactor fitted distances;
+//   * picking   -- the predicate skips what may not be hit;
+//   * LOD       -- screen_px halves with twice the depth, the ramps are
+//                  monotone and clamped, dot + face = 1, notes only close,
+//                  a container's members only when it is big enough;
+//   * swing     -- yaw_away() puts the eye on the far side of the new centre.
 
 #include "model/Examples.hpp"
 #include "model/Map.hpp"
@@ -203,5 +213,112 @@ void space_selftest(const Check& check) {
         check("hsv: ribbons drawn", !s.ribbons.empty(), num(s.ribbons.size()));
         const auto r = sp::arrange(hsv, sp::Mode::Rings, unit_block);
         check("hsv: arranges in Rings too", r.blocks.size() == hsv.idea_count(), "");
+    }
+
+    // ── M5: scopes (containers in space) ────────────────────────────────────
+    {
+        Doc e;
+        const auto c = vb::add_idea(e.j, e.map, {.title = "Core", .kind = m::Kind::Core});
+        const auto outer = vb::add_idea(e.j, e.map, {.title = "Outer", .from = c, .kind = m::Kind::Container});
+        const auto inner = vb::add_idea(e.j, e.map, {.title = "Inner", .container = outer, .kind = m::Kind::Container});
+        const auto a = vb::add_idea(e.j, e.map, {.title = "A", .container = inner});
+        const auto b = vb::add_idea(e.j, e.map, {.title = "B", .container = inner});
+        vb::add_thread(e.j, e.map, a, b, 1);
+        const auto loose = vb::add_idea(e.j, e.map, {.title = "Loose", .container = outer});
+        const auto p = sp::path(e.map, inner);
+        check("scope: the breadcrumb runs outermost -> the scope",
+              p.size() == 2 && p[0] == outer && p[1] == inner, num(p.size()));
+        check("scope: the top level and a non-container have no path",
+              sp::path(e.map, "").empty() && sp::path(e.map, a).empty(), "");
+        check("scope: a member is inside, at any depth",
+              sp::inside(e.map, a, inner) && sp::inside(e.map, a, outer) && sp::inside(e.map, loose, outer), "");
+        check("scope: the container is not inside itself, nor its sibling",
+              !sp::inside(e.map, inner, inner) && !sp::inside(e.map, loose, inner) && !sp::inside(e.map, c, outer), "");
+        check("scope: everything is inside the whole map", sp::inside(e.map, c, "") && sp::inside(e.map, a, ""), "");
+        for (auto mode : {sp::Mode::Sphere, sp::Mode::Rings}) {
+            const auto s = sp::arrange(e.map, mode, unit_block);
+            const auto f = sp::frame(e.map, s, inner);
+            bool holds = true;
+            for (const auto& id : {a, b})
+                holds = holds && len(sub(s.blocks.at(id).at, f.centre)) + s.blocks.at(id).radius() <= f.radius + 1e-9;
+            const std::string tag = mode == sp::Mode::Rings ? " (Rings)" : " (Sphere)";
+            check("scope: the frame is centred on the container" + tag, f.centre == s.blocks.at(inner).at, "");
+            check("scope: the frame holds every member" + tag, holds && f.radius >= s.blocks.at(inner).radius(), num(f.radius));
+            check("scope: the whole map's frame is the scene" + tag, near(sp::frame(e.map, s, "").radius, s.radius), "");
+        }
+        check("scope: scrolling out leaves only past the factor",
+              !sp::leaves(10, 10) && !sp::leaves(10 * sp::kLeaveFactor, 10) && sp::leaves(10 * sp::kLeaveFactor + 0.01, 10), "");
+        check("scope: the outer world is faint, not gone", sp::kOutsideFade > 0.05 && sp::kOutsideFade < 0.4, "");
+
+    }
+    {
+        // Picking with a predicate: a block inside a container inside another.
+        sp::Scene s;
+        s.blocks["outer"] = {.at = {0, 0, 0}, .w = 8, .h = 8, .container = true};
+        s.blocks["inner"] = {.at = {0, 0, 0}, .w = 4, .h = 4, .container = true, .scope = "outer"};
+        s.blocks["a"]     = {.at = {0, 0, 0}, .w = 1, .h = 0.5, .scope = "inner"};
+        s.blocks["b"]     = {.at = {1.2, 0, 0}, .w = 1, .h = 0.5, .scope = "inner"};
+        m::Camera cam;
+        cam.distance = 20;
+        const auto bs = sp::basis(cam);
+        const auto o = sp::eye(cam);
+        check("pick: no predicate -> the block straight ahead", sp::pick(s, o, bs.forward, bs) == "a", "");
+        check("pick: refuse it -> the innermost container", sp::pick(s, o, bs.forward, bs, [](const m::Uuid& id) { return id != "a"; }) == "inner", "");
+        check("pick: refuse the inner level -> the outer container",
+              sp::pick(s, o, bs.forward, bs, [](const m::Uuid& id) { return id == "outer" || id == "b"; }) == "outer", "");
+        check("pick: refuse everything -> nothing", sp::pick(s, o, bs.forward, bs, [](const m::Uuid&) { return false; }).empty(), "");
+    }
+
+    // ── M5: level of detail (R3.6) ──────────────────────────────────────────
+    {
+        const double fov = 45 * 3.14159265358979 / 180;
+        const double p1 = sp::screen_px(1, 10, fov, 800), p2 = sp::screen_px(1, 20, fov, 800);
+        check("lod: twice as far is half as tall on screen", near(p1, 2 * p2), num(p1));
+        check("lod: a unit at the fit distance of a unit sphere fills about the view",
+              sp::screen_px(2, 1 / std::sin(fov / 2), fov, 800) > 600, "");
+        check("lod: behind the eye counts as huge", sp::screen_px(1, 0, fov, 800) > 1e6, "");
+        check("lod: ramp is clamped and smooth",
+              sp::ramp(10, 20, 0) == 0 && sp::ramp(10, 20, 30) == 1 && near(sp::ramp(10, 20, 15), 0.5), "");
+        bool mono = true;
+        double last = -1;
+        for (double x = 0; x < 200; x += 0.5) { const double v = sp::block_lod(x).face; mono = mono && v >= last; last = v; }
+        check("lod: the face only grows with size", mono, "");
+        const auto far = sp::block_lod(2), mid = sp::block_lod(30), close = sp::block_lod(200);
+        check("lod: far is a dot", far.dot == 1 && far.face == 0 && far.notes == 0, "");
+        check("lod: middle is the face, no notes", mid.face == 1 && mid.dot == 0 && mid.notes == 0, "");
+        check("lod: close is the face and its notes", close.face == 1 && close.notes == 1, "");
+        bool sum = true;
+        for (double x = 0; x < 30; x += 0.25) { const auto l = sp::block_lod(x); sum = sum && near(l.dot + l.face, 1); }
+        check("lod: dot and face cross-fade (they add to 1)", sum, "");
+        check("lod: a small container shows its banner only",
+              sp::members_shown(20) == 0 && sp::members_shown(500) == 1, "");
+        check("lod: the levels are ordered (dot < notes, members ramp sane)",
+              sp::kDotPx[1] < sp::kNotesPx[0] && sp::kMembersPx[0] < sp::kMembersPx[1], "");
+    }
+
+    // ── M5: the camera swings to the far side after a refocus (space.md #7) ─
+    {
+        d.map.set_focus(red);
+        const auto s = sp::arrange(d.map, sp::Mode::Sphere, unit_block);
+        const auto old = s.blocks.at(core).at;
+        m::Camera cam;
+        cam.distance = 12;
+        cam.yaw = sp::yaw_away(old);
+        const auto e = sp::eye(cam);
+        check("swing: the old core is on the far side of the new centre",
+              e.x * old.x + e.z * old.z < 0, num(cam.yaw));
+        const double sw = sp::swing_yaw(old, 0);   // the eye starts on +z
+        m::Camera c2;
+        c2.distance = 12;
+        c2.yaw = sw;
+        const auto e2 = sp::eye(c2);
+        check("swing: the view's yaw also puts the old core behind",
+              (old.x * std::sin(0.0) + old.z * std::cos(0.0) <= 0) ? sw == 0 : e2.x * old.x + e2.z * old.z < 0, num(sw));
+        check("swing: already behind -> no turn", sp::swing_yaw({0, 0, -3}, 0) == 0, "");
+        check("swing: in front -> turned aside of straight behind",
+              near(std::fabs(std::remainder(sp::swing_yaw({0, 0, 3}, 0) - 3.14159265358979, 2 * 3.14159265358979)), sp::kSwingAside), "");
+        check("swing: a point straight above leaves the yaw alone", sp::yaw_away({0, 5, 0}) == 0, "");
+        check("swing: from +z the eye goes to -z", near(std::fabs(sp::yaw_away({0, 0, 4})), 3.14159265358979, 1e-9), "");
+        d.map.set_focus("");
     }
 }

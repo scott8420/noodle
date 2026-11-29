@@ -4,6 +4,7 @@
 //
 //   layout  Sphere (S) . Rings (R)                     -- one radio group
 //   view    Bring to centre (Enter) . Zoom in (+) . Zoom out (-) . Fit (Home)
+//   scope   Up a level (Backspace) -- M5, only while inside a container
 //
 // No tools: in M4 the left button always orbits (the canvas's Pan tool, in
 // 3D) and a click always selects -- there is nothing to move or draw yet.
@@ -22,13 +23,14 @@ public:
     explicit SpaceToolbar(SpaceView& space);
 
 private:
-    void add_button(const char* name, const char* icon, const char* tip, std::function<void()> on_click);
+    widgets::Button* add_button(const char* name, const char* icon, const char* tip, std::function<void()> on_click);
     void sync();
 
     SpaceView&                                    m_space;
     widgets::ToggleButton                         m_sphere, m_rings;
     std::vector<std::unique_ptr<widgets::Button>> m_buttons;
     bool                                          m_syncing = false;
+    widgets::Button*                              m_up = nullptr;   // M5
 };
 
 }  // namespace noodle

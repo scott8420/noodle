@@ -19,7 +19,10 @@ constexpr float kFovY = glm::radians(45.0f);
 glm::vec3 g(const model::Vec3& v) { return {float(v.x), float(v.y), float(v.z)}; }
 }
 
-model::Camera& SpaceView::cam() { return m_map.view_mut(sp::view_of(m_mode)).camera; }
+// Inside a container (M5) the camera is the session's own, so the map's saved
+// camera stays the whole-map view and climbing out flies back to it.
+model::Camera& SpaceView::cam() { return m_scope.empty() ? m_map.view_mut(sp::view_of(m_mode)).camera : m_scope_cam; }
+const model::Camera& SpaceView::cam() const { return m_scope.empty() ? m_map.view(sp::view_of(m_mode)).camera : m_scope_cam; }
 
 model::Camera SpaceView::default_camera(Mode m) {
     model::Camera c;
@@ -36,7 +39,7 @@ double SpaceView::aspect() const {
 }
 
 glm::mat4 SpaceView::view_proj() const {
-    const auto& c = m_map.view(sp::view_of(m_mode)).camera;
+    const auto& c = cam();
     const glm::vec3 eye = g(sp::eye(c)), target = g(c.target);
     const float far = float(c.distance + (m_scene ? m_scene->radius : 10) * 3 + 50);
     const float near = std::max(0.05f, float(c.distance) * 0.02f);
@@ -72,8 +75,15 @@ void SpaceView::pan(double dx_px, double dy_px) {
 }
 
 model::Camera SpaceView::fitted() const {
-    model::Camera c = m_map.view(sp::view_of(m_mode)).camera;
+    model::Camera c = cam();
     if (c == model::Camera{}) c = default_camera(m_mode);
+    if (!m_scope.empty() && m_scene) {
+        // Inside a container: its frame fills the view (R3.5).
+        const auto f = sp::frame(m_map, *m_scene, m_scope);
+        c.target = f.centre;
+        c.distance = sp::fit_distance(f.radius, kFovY, aspect());
+        return c;
+    }
     const double r = m_scene ? m_scene->radius : 5;
     c.target = {};
     if (m_mode == Mode::Rings && m_scene) {

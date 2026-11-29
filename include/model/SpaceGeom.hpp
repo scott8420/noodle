@@ -19,6 +19,17 @@
 //     pitch 0 looks down -z from +z (the layout's front faces you).
 //   * Picking is CPU-side: a ray against camera-facing quads (blocks) and
 //     spheres (containers), nearest wins, a block beats the container it is in.
+//
+// M5 (s007) -- containers in space:
+//   * A SCOPE is the container you are inside ("" = the whole map). It is
+//     navigation, like the camera: not saved, not a step. The scene stays the
+//     one arrangement; going in is the camera flying to the container's frame,
+//     its members full strength, everything outside it faint (R3.5).
+//   * path() is the breadcrumb: the containers from the top down to a scope.
+//   * LOD (R3.6) by size on screen: a block far away is a dot of its kind's
+//     colour, nearer its face (the title), close its face and its notes; a
+//     container far away is its banner only, its members fade in as it nears.
+//     Every level is a ramp, not a switch, so nothing pops.
 #include "model/Layout.hpp"
 #include "model/Map.hpp"
 
@@ -75,10 +86,55 @@ inline constexpr double kMinDistance = 1.5;
 inline constexpr double kMaxDistance = 400;
 inline constexpr double kMaxPitch    = 1.45;   // just short of straight up / down
 
+// After a refocus (M5, space.md #7): the yaw that puts the eye on the far
+// side of the new centre from `away` (the old focus's new place), so the old
+// core sits behind the new one instead of in front of it. Sphere only.
+double yaw_away(const Vec3& away);
+// What the view uses: keep `current` if `away` is already behind the centre;
+// else the far side, turned kSwingAside to whichever side is nearer, so the
+// old core peeks out beside the new focus instead of hiding right behind it.
+inline constexpr double kSwingAside = 0.6;
+double swing_yaw(const Vec3& away, double current);
+
 // ── picking ─────────────────────────────────────────────────────────────────
 // The idea the ray (origin, unit dir) hits: blocks as quads facing the camera
-// (b.right / b.up), containers as spheres. "" = nothing.
-Uuid pick(const Scene& s, const Vec3& origin, const Vec3& dir, const Basis& b);
+// (b.right / b.up), containers as spheres. "" = nothing. `can` (optional)
+// says which ideas may be hit: M5 skips what is outside the scope, the scope
+// itself, and members too small on screen to be shown.
+using PickableFn = std::function<bool(const Uuid&)>;
+Uuid pick(const Scene& s, const Vec3& origin, const Vec3& dir, const Basis& b, const PickableFn& can = {});
+
+// ── scopes (M5) ─────────────────────────────────────────────────────────────
+// The breadcrumb: containers from the top level down to `scope`, outermost
+// first, `scope` last. "" or not a container -> empty.
+std::vector<Uuid> path(const Map& m, const Uuid& scope);
+// Inside `scope` (any depth)? Everything is inside "".
+bool inside(const Map& m, const Uuid& id, const Uuid& scope);
+// The sphere that holds a scope: the container's centre, and a radius that
+// takes in its frame and every member's block (Rings can reach past the frame).
+struct Frame { Vec3 centre; double radius = 0; };
+Frame frame(const Map& m, const Scene& s, const Uuid& scope);
+// The outer world, seen from inside a scope (R3.5: "faintly visible").
+inline constexpr double kOutsideFade = 0.18;
+// Scroll out past this many fitted distances inside a scope -> up a level.
+inline constexpr double kLeaveFactor = 2.2;
+bool leaves(double distance, double fitted);
+
+// ── level of detail (R3.6) ──────────────────────────────────────────────────
+// Height on screen, px, of `world` units at `depth` along the view, for a
+// vertical field of view `fov_y` (radians) over `viewport_h` px.
+double screen_px(double world, double depth, double fov_y, double viewport_h);
+double ramp(double lo, double hi, double x);   // smoothstep: 0 below lo, 1 above hi
+struct Lod {
+    double dot = 0;      // a coloured dot (far)
+    double face = 1;     // the block's face: shape, colour, title
+    double notes = 0;    // its notes card underneath (close)
+};
+inline constexpr double kDotPx[2]     = {4, 9};      // dot -> face, block height in px
+inline constexpr double kNotesPx[2]   = {58, 80};    // face -> face + notes
+inline constexpr double kMembersPx[2] = {30, 60};    // container radius px: banner only -> members
+Lod block_lod(double px);
+double members_shown(double container_radius_px);
 
 // ── look ────────────────────────────────────────────────────────────────────
 // Opacity by hop (R4.1 off-focus dims, R4.6 unreached faint).

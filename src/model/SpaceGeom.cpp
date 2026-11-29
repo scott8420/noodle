@@ -96,13 +96,27 @@ double fit_distance(double radius, double fov_y, double aspect) {
     return std::clamp(d, kMinDistance, kMaxDistance);
 }
 
-Uuid pick(const Scene& s, const Vec3& o, const Vec3& dir, const Basis& b) {
+double yaw_away(const Vec3& away) {
+    // eye(c) sits at target + (sin yaw, ., cos yaw) * distance: the far side
+    // of the centre from `away` is the direction -away in the xz plane.
+    if (std::hypot(away.x, away.z) < 1e-9) return 0;
+    return std::atan2(-away.x, -away.z);
+}
+
+double swing_yaw(const Vec3& away, double current) {
+    if (away.x * std::sin(current) + away.z * std::cos(current) <= 0) return current;   // already behind
+    const double base = yaw_away(away);
+    const double a = base + kSwingAside, b = base - kSwingAside;
+    return std::fabs(std::remainder(a - current, 2 * M_PI)) <= std::fabs(std::remainder(b - current, 2 * M_PI)) ? a : b;
+}
+
+Uuid pick(const Scene& s, const Vec3& o, const Vec3& dir, const Basis& b, const PickableFn& can) {
     Uuid best;
     double best_t = 1e300;
     const double facing = lm::dot(dir, b.forward);
     if (std::fabs(facing) > 1e-9)
         for (const auto& [id, k] : s.blocks) {
-            if (k.container) continue;
+            if (k.container || (can && !can(id))) continue;
             const double t = lm::dot(lm::sub(k.at, o), b.forward) / facing;
             if (t <= 0 || t >= best_t) continue;
             const Vec3 local = lm::sub(lm::add(o, lm::mul(dir, t)), k.at);
@@ -114,7 +128,7 @@ Uuid pick(const Scene& s, const Vec3& o, const Vec3& dir, const Basis& b) {
     if (!best.empty()) return best;
     double best_r = 1e300;   // containers: the innermost sphere the ray passes through
     for (const auto& [id, k] : s.blocks) {
-        if (!k.container) continue;
+        if (!k.container || (can && !can(id))) continue;
         const Vec3 oc = lm::sub(o, k.at);
         const double bq = lm::dot(oc, dir), cq = lm::dot(oc, oc) - k.radius() * k.radius();
         const double disc = bq * bq - cq;
@@ -123,6 +137,60 @@ Uuid pick(const Scene& s, const Vec3& o, const Vec3& dir, const Basis& b) {
     }
     return best;
 }
+
+std::vector<Uuid> path(const Map& m, const Uuid& scope) {
+    std::vector<Uuid> out;
+    const Idea* i = m.idea(scope);
+    if (!i || i->kind != Kind::Container) return out;
+    for (std::size_t guard = 0; i && guard <= m.idea_count(); ++guard) {
+        out.push_back(i->id);
+        i = i->container.empty() ? nullptr : m.idea(i->container);
+    }
+    std::reverse(out.begin(), out.end());
+    return out;
+}
+
+bool inside(const Map& m, const Uuid& id, const Uuid& scope) {
+    if (scope.empty()) return true;
+    return id != scope && m.within(id, scope);
+}
+
+Frame frame(const Map& m, const Scene& s, const Uuid& scope) {
+    Frame f;
+    auto c = s.blocks.find(scope);
+    if (scope.empty() || c == s.blocks.end()) {
+        f.radius = s.radius;
+        return f;
+    }
+    f.centre = c->second.at;
+    f.radius = c->second.radius();
+    for (const auto& [id, b] : s.blocks)
+        if (inside(m, id, scope)) f.radius = std::max(f.radius, lm::len(lm::sub(b.at, f.centre)) + b.radius());
+    return f;
+}
+
+bool leaves(double distance, double fitted) { return distance > fitted * kLeaveFactor; }
+
+double screen_px(double world, double depth, double fov_y, double viewport_h) {
+    if (depth <= 1e-6) return 1e9;   // at or behind the eye: as big as it gets
+    return world / (2 * depth * std::tan(fov_y / 2)) * viewport_h;
+}
+
+double ramp(double lo, double hi, double x) {
+    if (hi <= lo) return x >= hi ? 1 : 0;
+    const double t = std::clamp((x - lo) / (hi - lo), 0.0, 1.0);
+    return t * t * (3 - 2 * t);
+}
+
+Lod block_lod(double px) {
+    Lod l;
+    l.face = ramp(kDotPx[0], kDotPx[1], px);
+    l.dot = 1 - l.face;
+    l.notes = ramp(kNotesPx[0], kNotesPx[1], px);
+    return l;
+}
+
+double members_shown(double px) { return ramp(kMembersPx[0], kMembersPx[1], px); }
 
 double fade(int hop) {
     if (hop < 0) return 0.32;

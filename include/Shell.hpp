@@ -6,6 +6,7 @@
 #include "CanvasToolbar.hpp" // s005: the tool strip on it
 #include "SpaceView.hpp"     // s006 (M4): the 3D view
 #include "SpaceToolbar.hpp"  // s006: its tool strip
+#include "SpaceCrumbs.hpp"   // s007 (M5): its breadcrumb
 
 #include <gtkmm/applicationwindow.h>
 #include <giomm/menu.h>
@@ -147,6 +148,7 @@ private:
     CanvasToolbar         m_toolbar{m_canvas};   // s005: floats on the canvas (overlay)
     SpaceView             m_space{m_map, m_journal};   // s006 (M4)
     SpaceToolbar          m_space_toolbar{m_space};
+    SpaceCrumbs           m_space_crumbs{m_space, m_map};   // s007 (M5): inside a container
     widgets::Stack        m_views;            // s006: canvas | space, the overlay's base
     bool                  m_in_space = false;
     bool                  m_switching = false;   // show_view is setting the header toggles

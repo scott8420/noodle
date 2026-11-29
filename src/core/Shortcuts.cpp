@@ -166,9 +166,12 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Space", "", {}, "Scroll  /  +  /  -", "Closer / farther"},
         {"Space", "", {}, "Click  (Ctrl / Shift: add)", "Select"},
         {"Space", "", {}, "Double-click an idea  /  Enter", "Bring it to the centre: the map re-forms around it"},
-        {"Space", "", {}, "Double-click empty  /  Home", "Fit the map"},
+        {"Space", "", {}, "Double-click a container", "Fly inside it: its members become the world (s007)"},
+        {"Space", "", {}, "Backspace  /  Esc  /  scroll out", "Up a level, out of the container (the breadcrumb jumps)"},
+        {"Space", "", {}, "Double-click empty  /  Home", "Fit the map (inside a container: fit it)"},
         {"Space", "", {}, "Arrows  (Shift: further)", "Orbit"},
         {"Space", "", {}, "S  /  R", "Sphere  /  Rings"},
+        {"Space", "", {}, "Delete", "Delete the selection"},
         {"Space", "", {}, "Esc", "Clear the selection"},
 
         // ── Tools (s005) ──────────────────────────────────────────────────────

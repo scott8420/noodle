@@ -42,16 +42,18 @@ SpaceToolbar::SpaceToolbar(SpaceView& space)
     append(*sep);
 
     add_button("space.toolbar.focus", "noodle-space-focus-symbolic",
-               "Bring the selected idea to the centre  (Enter; or double-click it)", [this] { m_space.focus_selected(); });
+               "Bring the selected idea to the centre  (Enter; or double-click it -- a container: fly inside)", [this] { m_space.focus_selected(); });
     add_button("space.toolbar.zoom_in",  "zoom-in-symbolic",  "Closer  (+; or scroll)", [this] { m_space.zoom_step(1.25); });
     add_button("space.toolbar.zoom_out", "zoom-out-symbolic", "Farther  (−)", [this] { m_space.zoom_step(1 / 1.25); });
-    add_button("space.toolbar.fit",      "zoom-fit-best-symbolic", "Fit the map  (Home)", [this] { m_space.fit(); });
+    add_button("space.toolbar.fit",      "zoom-fit-best-symbolic", "Fit the map, or the container you are in  (Home)", [this] { m_space.fit(); });
+    m_up = add_button("space.toolbar.up", "go-up-symbolic", "Up a level, out of this container  (Backspace)", [this] { m_space.leave(); });
 
     m_space.signal_mode_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
+    m_space.signal_scope_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     sync();
 }
 
-void SpaceToolbar::add_button(const char* name, const char* icon, const char* tip, std::function<void()> on_click) {
+widgets::Button* SpaceToolbar::add_button(const char* name, const char* icon, const char* tip, std::function<void()> on_click) {
     auto b = std::make_unique<widgets::Button>(name);
     b->set_icon_name(icon);
     b->set_tooltip_text(tip);
@@ -60,11 +62,13 @@ void SpaceToolbar::add_button(const char* name, const char* icon, const char* ti
     b->signal_clicked().connect([this, f = std::move(on_click)] { f(); m_space.grab_focus(); });
     append(*b);
     m_buttons.push_back(std::move(b));
+    return m_buttons.back().get();
 }
 
 void SpaceToolbar::sync() {
     m_syncing = true;
     (m_space.mode() == Mode::Rings ? m_rings : m_sphere).set_active(true);
+    if (m_up) m_up->set_sensitive(!m_space.scope().empty());
     m_syncing = false;
 }
 

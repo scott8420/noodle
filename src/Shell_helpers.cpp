@@ -300,6 +300,7 @@ void Shell::show_view(bool space) {  // helper
         m_views.set_visible_child(space ? "space" : "canvas");
         m_toolbar.set_visible(!space);
         m_space_toolbar.set_visible(space);
+        m_space_crumbs.set_active(space);
         if (auto lg = log::get(log::Area::Shell)) lg->info("view: {}", space ? "space" : "canvas");
     }
     m_switching = true;

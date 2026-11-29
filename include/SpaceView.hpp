@@ -22,6 +22,14 @@
 //     (navigation, R4.5); selection and mode are not saved.
 //   * Every move glides: a new focus (the wormhole), Sphere <-> Rings, an edit
 //     made on the canvas -- blocks travel from where they were painted.
+//   * M5 (s007): containers in space. Double-click a container and the camera
+//     flies inside: its members become the world, the rest stays faint around
+//     you (R3.5); Backspace / Esc / scrolling out climb back, the breadcrumb
+//     jumps. The scope is navigation: not saved, not a step, and while inside
+//     the camera is a session one (m_scope_cam) so the map's saved camera stays
+//     the whole-map view. LOD by size on screen (R3.6): dot / face / face +
+//     notes; a small container shows its banner only (model::space::block_lod,
+//     members_shown). Delete works here too (one verb, one step).
 #include "model/Map.hpp"
 #include "model/SpaceGeom.hpp"
 
@@ -57,8 +65,17 @@ public:
     Mode mode() const { return m_mode; }
     void refocus(const model::Uuid& id);                 // category: lifecycle: the wormhole (R4.5)
     void focus_selected();                               // category: lifecycle: Enter / the toolbar
-    void fit();                                          // category: camera: the whole map in view (Home)
+    void fit();                                          // category: camera: the whole map (or scope) in view (Home)
     void zoom_step(double factor);                       // category: camera: dolly toward / away (+ / -)
+
+    // ── M5: containers in space ─────────────────────────────────────────────
+    const model::Uuid& scope() const { return m_scope; } // "" = the whole map
+    std::vector<model::Uuid> scope_path() const;         // category: scope: the breadcrumb, outermost first
+    void enter(const model::Uuid& container);            // category: scope: fly inside (double-click a sphere)
+    void leave();                                        // category: scope: up one level (Backspace / Esc)
+    void leave_to(const model::Uuid& scope);             // category: scope: the breadcrumb ("" = the whole map)
+    sigc::signal<void()>& signal_scope_changed() { return m_scope_changed; }
+    void delete_selection();                             // category: selection: Delete -- one step
 
 private:
     // ── SpaceView.cpp ───────────────────────────────────────────────────────
@@ -70,6 +87,15 @@ private:
     bool on_tick(const Glib::RefPtr<Gdk::FrameClock>& clock);
     model::space::Size measure(const model::Idea& i);    // category: lifecycle: the SizeFn (world units)
     void select(std::vector<model::Uuid> ids);           // category: selection
+    void set_scope(const model::Uuid& to, double ms);    // category: scope: switch + fly (enter / leave share it)
+    void follow_scope();                                 // category: scope: after a re-arrange, keep up with the container
+
+    // ── SpaceView_render.cpp: LOD (R3.6) ────────────────────────────────────
+    void update_lod();                                   // category: render: each container's members_shown, this frame
+    double visibility(const model::Uuid& id) const;      // category: render: product over its containers below the scope
+    model::Vec3 anchor(const model::Uuid& id) const;     // category: render: where a ribbon end goes (pulled into small containers)
+    double scope_fade(const model::Uuid& id) const;      // category: render: 1 inside the scope, faint outside
+    double px_of(double world, const model::Vec3& at) const;   // category: render: height on screen
 
     // ── SpaceView_render.cpp ────────────────────────────────────────────────
     bool on_render_gl(const Glib::RefPtr<Gdk::GLContext>& ctx);   // category: render
@@ -78,7 +104,7 @@ private:
     void draw_background();                              // category: render
     void draw_containers(const glm::mat4& vp);           // category: render
     void draw_ribbons(const glm::mat4& vp);              // category: render
-    void draw_blocks(const glm::mat4& vp);               // category: render
+    void draw_blocks(const glm::mat4& vp);               // category: render: dots far, faces, notes cards close (M5)
 
     // ── SpaceView_input.cpp ─────────────────────────────────────────────────
     void build_input();                                  // category: input
@@ -92,14 +118,15 @@ private:
     model::Uuid pick_at(double x, double y);             // category: input: screen -> ray -> model::space::pick
 
     // ── SpaceView_camera.cpp ────────────────────────────────────────────────
-    model::Camera& cam();                                // category: camera: this mode's (in the map)
+    model::Camera& cam();                                // category: camera: this mode's (in the map); inside a scope, the session's
+    const model::Camera& cam() const;
     static model::Camera default_camera(Mode m);         // category: camera: a slight turn, so it reads as 3D
     double aspect() const;                               // category: camera
     glm::mat4 view_proj() const;                         // category: camera
     void orbit(double dyaw, double dpitch);              // category: camera
     void dolly(double factor);                           // category: camera
     void pan(double dx_px, double dy_px);                // category: camera
-    model::Camera fitted() const;                        // category: camera: target the focus, back far enough
+    model::Camera fitted() const;                        // category: camera: target the focus (or the scope), back far enough
     void tween_camera(const model::Camera& to, double ms);   // category: camera
     void stop_tween();                                   // category: camera: a hand on the camera wins
 
@@ -110,6 +137,7 @@ private:
         double      w = 1, h = 1;     // the quad, world units (the halo margin included)
     };
     const Face& face(const model::Idea& i, bool label_only);   // category: text: paint + upload when stale
+    const Face* notes_face(const model::Idea& i);        // category: text: M5 LOD -- the notes card (nullptr: no notes)
     std::string face_key(const model::Idea& i) const;   // category: text
     void drop_faces();                                   // category: text: (GL current) delete every texture
 
@@ -153,8 +181,15 @@ private:
     GLuint      m_prog_bg = 0, m_prog_bill = 0, m_prog_ribbon = 0, m_prog_ball = 0;
     std::map<model::Uuid, Face> m_faces;
     std::map<model::Uuid, Face> m_labels;   // containers' banners
+    std::map<model::Uuid, Face> m_notes;    // M5: notes cards (LOD close)
 
-    sigc::signal<void()> m_focus_changed, m_mode_changed;
+    // M5: the scope (navigation: not saved, not a step).
+    model::Uuid                    m_scope;
+    model::Camera                  m_scope_cam;      // the camera while inside
+    std::optional<model::Vec3>     m_scope_at;       // the scope's centre when last arranged
+    std::map<model::Uuid, double>  m_members;        // container -> members_shown, this frame
+
+    sigc::signal<void()> m_focus_changed, m_mode_changed, m_scope_changed;
 };
 
 }  // namespace noodle
