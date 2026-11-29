@@ -34,6 +34,9 @@ private:
     std::vector<std::unique_ptr<widgets::Button>> m_buttons;
     bool                                          m_syncing = false;
     widgets::Button*                              m_up = nullptr;   // M5
+    // s010: the glow strength -- a button whose popover holds a slider.
+    widgets::MenuButton                           m_glow_button;
+    widgets::Scale                                m_glow_scale;
 };
 
 }  // namespace noodle

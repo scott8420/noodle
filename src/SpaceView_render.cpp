@@ -1,4 +1,5 @@
 #include "SpaceView.hpp"
+#include "core/Prefs.hpp"
 #include "BlockPaint.hpp"
 #include "Log.hpp"
 #include "model/SpaceWow.hpp"
@@ -109,8 +110,6 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uTex; uniform float uStrength;
 void main() { vec4 c = texture(uTex, vUv) * uStrength; frag = vec4(c.rgb, 0.0); })";
-
-constexpr float kGlowStrength = 1.0f;
 
 // Ribbon: a0 position, a1 rgba (straight alpha), a2.x across the strip (-1..1).
 const char* kRibbonVs = R"(
@@ -339,7 +338,7 @@ bool SpaceView::on_render_gl(const Glib::RefPtr<Gdk::GLContext>&) {
         draw_containers(vp);
         draw_ribbons(vp);
         draw_blocks(vp);
-        if (m_glow_on && m_prog_blur && m_prog_add) draw_glow(vp, screen_fb, viewport);
+        if (m_glow_on && m_glow > 0.0 && m_prog_blur && m_prog_add) draw_glow(vp, screen_fb, viewport);
     }
     draw_hint();
     if (m_animate) ensure_tick();   // M6: drift + pulse
@@ -617,6 +616,15 @@ void SpaceView::draw_blocks(const glm::mat4& vp) {
 
 // ── M6: the glow (bloom) ────────────────────────────────────────────────────
 
+// s010: the user's strength -- the add pass's gain; 0 skips the glow passes.
+void SpaceView::set_glow(double strength) {
+    strength = core::clamp_glow(strength);
+    if (strength == m_glow) return;
+    m_glow = strength;
+    queue_render();
+    m_glow_changed.emit();
+}
+
 bool SpaceView::glow_targets(int w, int h) {
     if (m_glow_ok && w == m_glow_w && h == m_glow_h) return true;
     free_glow();
@@ -703,7 +711,7 @@ void SpaceView::draw_glow(const glm::mat4& vp, GLint screen_fb, const GLint view
     glBlendFunc(GL_ONE, GL_ONE);
     glUseProgram(m_prog_add);
     glUniform1i(glGetUniformLocation(m_prog_add, "uTex"), 0);
-    glUniform1f(glGetUniformLocation(m_prog_add, "uStrength"), kGlowStrength);
+    glUniform1f(glGetUniformLocation(m_prog_add, "uStrength"), float(m_glow));   // s010: the user's strength
     glBindTexture(GL_TEXTURE_2D, m_glow_tex[0]);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);

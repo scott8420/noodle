@@ -13,6 +13,11 @@
 <gresources>
   <gresource prefix="/io/github/scott8420/Noodle/icons/scalable/apps">
     <file preprocess="xml-stripblanks" alias="noodle-logo-symbolic.svg">icons/scalable/apps/noodle-logo-symbolic.svg</file>
+    <!-- s010: the app icon itself (thought balloon), full colour and symbolic,
+         under the app id so an uninstalled build/noodle still finds them. The
+         installed copies (install.sh -> hicolor) are the same files. -->
+    <file preprocess="xml-stripblanks" alias="io.github.scott8420.Noodle.svg">../data/io.github.scott8420.Noodle.svg</file>
+    <file preprocess="xml-stripblanks" alias="io.github.scott8420.Noodle-symbolic.svg">../data/io.github.scott8420.Noodle-symbolic.svg</file>
     <!-- s005: the canvas toolbar's own symbolic icons (tools + shapes). -->
     <file preprocess="xml-stripblanks" alias="noodle-shape-cloud-symbolic.svg">icons/scalable/apps/noodle-shape-cloud-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="noodle-shape-container-symbolic.svg">icons/scalable/apps/noodle-shape-container-symbolic.svg</file>
@@ -32,6 +37,8 @@
     <file preprocess="xml-stripblanks" alias="noodle-space-anchor-symbolic.svg">icons/scalable/apps/noodle-space-anchor-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="noodle-space-fly-symbolic.svg">icons/scalable/apps/noodle-space-fly-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="noodle-space-jump-symbolic.svg">icons/scalable/apps/noodle-space-jump-symbolic.svg</file>
+    <!-- s010: the glow strength. -->
+    <file preprocess="xml-stripblanks" alias="noodle-space-glow-symbolic.svg">icons/scalable/apps/noodle-space-glow-symbolic.svg</file>
   </gresource>
   <!-- s005: the shipped example map, opened from File > Open Example (read
        straight out of the binary, so it works installed or not). -->

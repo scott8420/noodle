@@ -31,6 +31,7 @@ endif()
 # core stays headless-testable. (docs/two-layer-seam.md.)
 add_library(noodle_core STATIC
     src/core/Recents.cpp
+    src/core/Prefs.cpp
     src/core/TextMap.cpp
     # The SHORTCUT-REGISTRY paradigm: one list, two consumers (App wires accels
     # from it, ShortcutsDialog renders from it) so a key and its advertised row
@@ -101,7 +102,8 @@ set(NOODLE_GRESOURCE_XML "${CMAKE_CURRENT_SOURCE_DIR}/resources/noodle.gresource
 set(NOODLE_RESOURCES_C   "${CMAKE_CURRENT_BINARY_DIR}/noodle-resources.c")
 file(GLOB NOODLE_RESOURCE_FILES
      "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/scalable/apps/*.svg"
-     "${CMAKE_CURRENT_SOURCE_DIR}/resources/examples/*/map.json")
+     "${CMAKE_CURRENT_SOURCE_DIR}/resources/examples/*/map.json"
+     "${CMAKE_CURRENT_SOURCE_DIR}/data/*.svg")
 add_custom_command(
     OUTPUT  "${NOODLE_RESOURCES_C}"
     COMMAND "${GLIB_COMPILE_RESOURCES}"

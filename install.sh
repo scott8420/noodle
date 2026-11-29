@@ -59,7 +59,7 @@ $SUDO mv -f "$BINDIR/.$APP.new" "$BINDIR/$APP"
 $SUDO install -m 644 "$tmp/$APP_ID.desktop" "$SHARE/applications/$APP_ID.desktop"
 $SUDO install -m 644 "$tmp/$APP_ID.service" "$SHARE/dbus-1/services/$APP_ID.service"
 $SUDO install -m 644 "data/$APP_ID.svg" "$SHARE/icons/hicolor/scalable/apps/$APP_ID.svg"
-$SUDO install -m 644 "resources/icons/scalable/apps/$APP-logo-symbolic.svg" \
+$SUDO install -m 644 "data/$APP_ID-symbolic.svg" \
     "$SHARE/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
 $SUDO install -m 644 "$tmp/manifest" "$MANIFEST"
 

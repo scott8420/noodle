@@ -2,6 +2,7 @@
 #include "AboutWindow.hpp"      // complete type for ~unique_ptr<AboutWindow> in ~Shell()
 #include "ShortcutsDialog.hpp"  // ditto -- same singleton shape, same dtor requirement
 #include "Log.hpp"
+#include "core/Prefs.hpp"
 
 // Shell.cpp -- GLUE. The ctor and the ordered build_ui() pass live here; every
 // other method body lives in a category file (see the index in Shell.hpp).
@@ -29,7 +30,15 @@ Shell::Shell()
     set_name("shell.window");
 }
 
-Shell::~Shell() = default;
+Shell::~Shell() {
+    // s010: a glow change still waiting for its write goes out now.
+    if (m_prefs_save.connected()) {
+        m_prefs_save.disconnect();
+        core::Prefs p;
+        p.glow = m_space.glow();
+        core::save_prefs(m_prefs_file, p);
+    }
+}
 
 // The ordered pass Scott's Controller/MainWindow shape names: construct the
 // shell, build the pages, bind actions + accelerators, load persisted state,
@@ -37,6 +46,7 @@ Shell::~Shell() = default;
 void Shell::build_ui() {
     // The recents path first: bind_actions loads the list from it.
     m_recents_file = recents_file();
+    load_look_prefs(); // s010: the glow strength, before the space toolbar reads it
     build_shell();     // zone
     bind_actions();    // bindings
     rebuild_recents_menu();

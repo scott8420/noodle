@@ -94,6 +94,9 @@ Shell& App::ensure_shell() {
         auto icons = Gtk::IconTheme::get_for_display(display);
         icons->add_resource_path("/io/github/scott8420/Noodle/icons");
     }
+    // s010: windows carry the app icon (the thought balloon). Installed, the
+    // hicolor copy answers; uninstalled, the gresource copy under the app id.
+    Gtk::Window::set_default_icon_name("io.github.scott8420.Noodle");
 
     m_shell = new Shell();       // lifetime owned by the application
     add_window(*m_shell);

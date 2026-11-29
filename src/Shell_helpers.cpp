@@ -1,6 +1,7 @@
 #include "Shell.hpp"
 #include "model/Hops.hpp"
 #include "core/Recents.hpp"
+#include "core/Prefs.hpp"
 #include "model/io/Bundle.hpp"
 #include "Log.hpp"
 #include "model/Examples.hpp"
@@ -31,6 +32,24 @@ std::string Shell::recents_file() const {  // helper: XDG path (UI-side resoluti
     // the core stays GTK-free (docs/two-layer-seam.md).
     return (std::filesystem::path(Glib::get_user_data_dir()) / "noodle" / "recent-maps.json")
         .string();
+}
+
+// s010: the look prefs (the glow strength). The UI resolves the XDG config dir,
+// the core reads / writes / clamps (core::Prefs). A slider drag fires many
+// changes, so the write waits until it has been still for 400 ms.
+void Shell::load_look_prefs() {  // helper
+    m_prefs_file = (std::filesystem::path(Glib::get_user_config_dir()) / "noodle" / "prefs.json").string();
+    m_space.set_glow(core::load_prefs(m_prefs_file).glow);
+    m_space.signal_glow_changed().connect([this] {
+        m_prefs_save.disconnect();
+        m_prefs_save = Glib::signal_timeout().connect([this] {
+            core::Prefs p;
+            p.glow = m_space.glow();
+            if (!core::save_prefs(m_prefs_file, p))
+                if (auto lg = log::get(log::Area::Shell)) lg->warn("could not save {}", m_prefs_file);
+            return false;
+        }, 400);
+    });
 }
 
 void Shell::note_recent(const std::string& path) {  // helper: push + persist + repaint

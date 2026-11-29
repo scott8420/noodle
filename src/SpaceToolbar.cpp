@@ -1,6 +1,9 @@
 #include "SpaceToolbar.hpp"
 
 #include <gtkmm/separator.h>
+#include <gtkmm/popover.h>
+#include <gtkmm/label.h>
+#include <gtkmm/box.h>
 
 // SpaceToolbar.cpp -- see the header. Built once; afterwards it mirrors the
 // view's mode and forwards clicks.
@@ -14,7 +17,9 @@ SpaceToolbar::SpaceToolbar(SpaceView& space)
       m_space(space),
       m_sphere("space.toolbar.sphere"),
       m_rings("space.toolbar.rings"),
-      m_fly("space.toolbar.fly") {
+      m_fly("space.toolbar.fly"),
+      m_glow_button("space.toolbar.glow"),
+      m_glow_scale("space.toolbar.glow.scale", Gtk::Orientation::HORIZONTAL) {
     add_css_class("osd");
     add_css_class("canvas-toolbar");   // the same card as the canvas's strip
     set_halign(Gtk::Align::START);
@@ -77,6 +82,47 @@ SpaceToolbar::SpaceToolbar(SpaceView& space)
     append(m_fly);
     add_button("space.toolbar.jump", "noodle-space-jump-symbolic", "Jump to an idea by name  (Ctrl+F, /)", [this] { m_space.open_jump(); });
 
+    // s010: how much it all glows (Scott: "adjust the spacy look to their
+    // preference"). A slider in a fixed-size popover, Off .. Normal .. Strong;
+    // it moves the view live, the Shell saves it (core::Prefs).
+    auto sep4 = Gtk::make_managed<Gtk::Separator>(Gtk::Orientation::HORIZONTAL);
+    sep4->set_margin_top(3);
+    sep4->set_margin_bottom(3);
+    append(*sep4);
+    m_glow_button.set_icon_name("noodle-space-glow-symbolic");
+    m_glow_button.set_tooltip_text("Glow -- how strongly ideas and threads glow, from off to very spacy");
+    m_glow_button.set_has_frame(false);   // MenuButton: "flat" on it leaves the frame
+    m_glow_button.set_focus_on_click(false);
+    m_glow_button.set_direction(Gtk::ArrowType::RIGHT);
+    {
+        auto* pop = Gtk::make_managed<Gtk::Popover>();
+        auto* box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, 6);
+        box->set_margin(8);
+        auto* title = Gtk::make_managed<Gtk::Label>("Glow");
+        title->add_css_class("heading");
+        title->set_halign(Gtk::Align::START);
+        box->append(*title);
+        m_glow_scale.set_range(0.0, 2.0);
+        m_glow_scale.set_increments(0.05, 0.25);
+        m_glow_scale.set_round_digits(2);
+        m_glow_scale.set_draw_value(false);
+        m_glow_scale.add_mark(0.0, Gtk::PositionType::BOTTOM, "Off");
+        m_glow_scale.add_mark(1.0, Gtk::PositionType::BOTTOM, "Normal");
+        m_glow_scale.add_mark(2.0, Gtk::PositionType::BOTTOM, "Strong");
+        m_glow_scale.set_size_request(220, -1);   // fixed: a popover that resizes closes itself
+        m_glow_scale.set_value(m_space.glow());
+        m_glow_scale.signal_value_changed().connect([this] {
+            if (m_syncing) return;
+            m_space.set_glow(m_glow_scale.get_value());
+        });
+        box->append(m_glow_scale);
+        pop->set_child(*box);
+        pop->signal_closed().connect([this] { m_space.grab_focus(); });
+        m_glow_button.set_popover(*pop);
+    }
+    append(m_glow_button);
+
+    m_space.signal_glow_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     m_space.signal_nav_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     m_space.signal_mode_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     m_space.signal_scope_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
@@ -100,6 +146,7 @@ void SpaceToolbar::sync() {
     (m_space.mode() == Mode::Rings ? m_rings : m_sphere).set_active(true);
     if (m_up) m_up->set_sensitive(!m_space.scope().empty());
     m_fly.set_active(m_space.flying());
+    if (m_glow_scale.get_value() != m_space.glow()) m_glow_scale.set_value(m_space.glow());
     m_syncing = false;
 }
 

@@ -108,6 +108,7 @@ private:
     void note_recent(const std::string& path);   // category: helper: push onto the list + persist
     void rebuild_recents_menu();                  // category: helper: repaint the submenu
     std::string recents_file() const;             // category: helper: the XDG path (UI-side resolution)
+    void load_look_prefs();                       // category: helper: s010 -- the glow strength, applied + saved on change
     void load_starter();                          // category: helper: the Colour example (loaded, not a step)
     bool open_bundle(const std::filesystem::path& dir);   // category: helper: load, or say why not
     bool open_example();                          // category: helper: the HSV map out of the gresource (unsaved, no bundle)
@@ -138,6 +139,8 @@ private:
     // s003: the list is recent MAPS (.noodle folders).
     std::vector<std::string>        m_recents;
     std::string                     m_recents_file;
+    std::string                     m_prefs_file;     // s010: ~/.config/noodle/prefs.json
+    sigc::connection                m_prefs_save;     // s010: one write after the slider settles
     Glib::RefPtr<Gio::Menu>         m_recents_menu;   // live submenu, rebuilt in place
     Glib::RefPtr<Gio::SimpleAction> m_recents_clear;  // held to toggle enabled state
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- s010: glow strength: a soft star: a dot with a halo ring and four rays. -->
+  <g fill="currentColor">
+    <circle cx="8" cy="8" r="2.2"/>
+    <path fill-rule="evenodd" d="M8 3.9a4.1 4.1 0 1 1 0 8.2a4.1 4.1 0 1 1 0-8.2zm0 1.1a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" opacity=".5"/>
+    <rect x="7.4" y="0.5" width="1.2" height="2.6" rx=".6"/>
+    <rect x="7.4" y="12.9" width="1.2" height="2.6" rx=".6"/>
+    <rect x="0.5" y="7.4" width="2.6" height="1.2" rx=".6"/>
+    <rect x="12.9" y="7.4" width="2.6" height="1.2" rx=".6"/>
+  </g>
+</svg>

@@ -118,6 +118,12 @@ public:
     void jump_to(const model::Uuid& id);                 // category: camera: into its container if need be, then anchor
     void set_flying(bool on);                            // category: camera: F -- move freely, look around
     bool flying() const { return m_flying; }
+    // s010: how strongly ideas, threads and dots glow (the bloom's gain):
+    // 0 = off, 1 = the s008 look, 2 = strongest (core::Prefs clamps). Saved by
+    // the Shell; NOODLE_GLOW=0 still forces the bloom off whatever this says.
+    void set_glow(double strength);                      // category: render
+    double glow() const { return m_glow; }
+    sigc::signal<void()>& signal_glow_changed() { return m_glow_changed; }
     struct NavState {
         model::Uuid        anchor_id;      // what the camera orbits ("" = a point in space)
         std::string        anchor_title;
@@ -272,6 +278,7 @@ private:
     gint64                m_t0 = 0;                  // the view's birth: drift + pulse clock
     bool                  m_animate = true;          // gtk-enable-animations: drift + pulse
     bool                  m_glow_on = true;          // NOODLE_GLOW=0 turns the bloom off
+    double                m_glow = 1.0;              // s010: the user's glow strength (0..2)
     bool                  m_glow_ok = false;         // the targets are complete
     GLuint                m_glow_fbo[2] = {0, 0}, m_glow_tex[2] = {0, 0};
     int                   m_glow_w = 0, m_glow_h = 0;
@@ -296,6 +303,7 @@ private:
 
     sigc::signal<void()> m_focus_changed, m_mode_changed, m_scope_changed;
     sigc::signal<void()> m_camera_moved, m_nav_changed;
+    sigc::signal<void()> m_glow_changed;             // s010
 };
 
 }  // namespace noodle

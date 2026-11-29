@@ -13,13 +13,16 @@
 
 #include "core/Drawers.hpp"
 #include "core/Recents.hpp"
+#include "core/Prefs.hpp"
 #include "core/Shortcuts.hpp"
 #include "core/Stones.hpp"
 #include "core/Undo.hpp"
 #include "core/TextMap.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -347,6 +350,33 @@ int main(int argc, char** argv) {
               loaded.size() == 1 && loaded.front() == live);
         check("recents: missing file -> empty",
               core::load_recents(base + "/nope.json").empty());
+    }
+
+    // -- s010: Prefs (the glow strength) --------------------------------------
+    {
+        namespace fs = std::filesystem;
+        const std::string base = (fs::temp_directory_path() / "noodle_selftest_prefs").string();
+        std::error_code ec;
+        fs::remove_all(base, ec);
+        const std::string file = base + "/sub/prefs.json";
+        check("s010 prefs: missing file -> default glow 1",
+              core::load_prefs(file).glow == core::Prefs::kGlowDefault);
+        check("s010 prefs: clamp keeps 0..2",
+              core::clamp_glow(-1) == 0 && core::clamp_glow(5) == 2 && core::clamp_glow(0.35) == 0.35);
+        check("s010 prefs: clamp NaN -> default", core::clamp_glow(std::nan("")) == 1.0);
+        core::Prefs p; p.glow = 0.25;
+        check("s010 prefs: save ok (makes the directory)", core::save_prefs(file, p));
+        check("s010 prefs: round trip", core::load_prefs(file).glow == 0.25);
+        p.glow = 0;
+        core::save_prefs(file, p);
+        check("s010 prefs: off survives (0 is not 'missing')", core::load_prefs(file).glow == 0.0);
+        { std::ofstream f(file); f << "{ \"glow\": 9 }"; }
+        check("s010 prefs: out of range clamped on load", core::load_prefs(file).glow == 2.0);
+        { std::ofstream f(file); f << "{ \"glow\": \"lots\" }"; }
+        check("s010 prefs: wrong type -> default", core::load_prefs(file).glow == 1.0);
+        { std::ofstream f(file); f << "not json {"; }
+        check("s010 prefs: garbage -> default", core::load_prefs(file).glow == 1.0);
+        fs::remove_all(base, ec);
     }
 
     // -- TextMap: forward/inverse round-trip ----------------------------------
