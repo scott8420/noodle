@@ -9,10 +9,13 @@
 #include "Registry.hpp"
 #include "core/Recents.hpp"
 #include "model/io/Bundle.hpp"
+#include "model/io/Interchange.hpp"
 
 #include <gtkmm/filedialog.h>
 #include <giomm/asyncresult.h>
 #include <giomm/file.h>
+#include <giomm/liststore.h>
+#include <gtkmm/filefilter.h>
 
 #include <filesystem>
 
@@ -171,6 +174,78 @@ void Shell::on_toggle_right_drawer() {  // handler: tab / Shift+F9 / menu
 
 void Shell::on_close_drawers() {        // handler: scrim click / Esc
     if (m_drawers.close()) apply_drawers();
+}
+
+// ── s012 (M8): import / export ──────────────────────────────────────────────
+
+void Shell::on_import() {  // handler: a file from another program -> a new map
+    confirm_discard([this] {
+        auto dialog = Gtk::FileDialog::create();
+        dialog->set_title("Import an outline or a spreadsheet");
+        dialog->set_modal(true);
+        auto filters = Gio::ListStore<Gtk::FileFilter>::create();
+        auto all = Gtk::FileFilter::create();
+        all->set_name("Outlines and spreadsheets (OPML, Markdown, CSV)");
+        for (const char* p : {"*.opml", "*.OPML", "*.md", "*.MD", "*.markdown", "*.txt", "*.csv", "*.CSV", "*.xml"})
+            all->add_pattern(p);
+        filters->append(all);
+        const std::pair<const char*, std::vector<const char*>> kinds[] = {
+            {"OPML outline", {"*.opml", "*.OPML", "*.xml"}},
+            {"Markdown", {"*.md", "*.MD", "*.markdown", "*.txt"}},
+            {"CSV spreadsheet", {"*.csv", "*.CSV"}},
+        };
+        for (const auto& [name, pats] : kinds) {
+            auto f = Gtk::FileFilter::create();
+            f->set_name(name);
+            for (const char* p : pats) f->add_pattern(p);
+            filters->append(f);
+        }
+        dialog->set_filters(filters);
+        dialog->set_default_filter(all);
+        dialog->open(*this, [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
+            try {
+                auto file = dialog->open_finish(result);
+                if (file && !file->get_path().empty()) import_from(file->get_path());
+            } catch (const Glib::Error& e) {
+                if (auto lg = log::get(log::Area::Io)) lg->info("import: dismissed ({})", e.what());
+            }
+        });
+    });
+}
+
+void Shell::on_export(Export what) {  // handler: pick a name, then export_to
+    const char* ext = ".png";
+    const char* title = "Export";
+    switch (what) {
+        case Export::Opml:      ext = ".opml"; title = "Export the outline as OPML"; break;
+        case Export::Markdown:  ext = ".md";   title = "Export the outline as Markdown"; break;
+        case Export::Csv:       ext = ".csv";  title = "Export the ideas as a spreadsheet (CSV)"; break;
+        case Export::CanvasPng: ext = ".png";  title = "Export the canvas as a picture (PNG)"; break;
+        case Export::CanvasSvg: ext = ".svg";  title = "Export the canvas as a picture (SVG)"; break;
+        case Export::CanvasPdf: ext = ".pdf";  title = "Export the canvas as a picture (PDF)"; break;
+        case Export::SpacePng:  ext = ".png";  title = "Export a snapshot of the Space view (PNG)"; break;
+    }
+    if (m_map.idea_count() == 0) { show_error("Nothing to export", "The map is empty."); return; }
+    auto dialog = Gtk::FileDialog::create();
+    dialog->set_title(title);
+    dialog->set_modal(true);
+    std::string name = export_stem();
+    if (what == Export::SpacePng) name += " (Space)";
+    dialog->set_initial_name(name + ext);
+    if (!m_doc.empty()) dialog->set_initial_folder(Gio::File::create_for_path(m_doc.parent_path().string()));
+    const std::string want = ext;
+    dialog->save(*this, [this, dialog, what, want](const Glib::RefPtr<Gio::AsyncResult>& result) {
+        try {
+            auto file = dialog->save_finish(result);
+            if (!file || file->get_path().empty()) return;
+            std::filesystem::path p = file->get_path();
+            // The name typed without its ending gets it (a .png that is a PNG).
+            if (model::io::lower(p.extension().string()) != want) p += want;
+            export_to(what, p);
+        } catch (const Glib::Error& e) {
+            if (auto lg = log::get(log::Area::Io)) lg->info("export: dismissed ({})", e.what());
+        }
+    });
 }
 
 }  // namespace noodle

@@ -68,6 +68,10 @@ struct Scene {
 Scene arrange(const Map& m, const ViewId& v, const SizeFn& size, const std::map<Uuid, Vec3>& held = {},
               const std::map<Uuid, Vec3>* frozen = nullptr);
 
+// s012 (M8): the box round everything placed (ideas and frames), grown by
+// `pad` on every side -- what a picture export covers. {0,0,0,0} if empty.
+Rect extent(const Scene& s, double pad = 0);
+
 // The Layout options the canvas uses (pixels, its frame constants).
 Layout::Options layout_options(const ViewId& v, const SizeFn& size);
 

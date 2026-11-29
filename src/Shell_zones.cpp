@@ -245,6 +245,21 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone: hamburger model
     file->append_submenu("Open Example", examples);
     file->append("Save", "win.save");
     file->append("Save As\u2026", "win.save-as");
+    // s012 (M8): files from other programs in, and out.
+    file->append("Import\u2026", "win.import");
+    auto exports = Gio::Menu::create();
+    auto outline = Gio::Menu::create();
+    outline->append("Outline (OPML)\u2026", "win.export-opml");
+    outline->append("Outline (Markdown)\u2026", "win.export-markdown");
+    outline->append("Spreadsheet (CSV)\u2026", "win.export-csv");
+    exports->append_section(outline);
+    auto pictures = Gio::Menu::create();
+    pictures->append("Canvas Picture (PNG)\u2026", "win.export-canvas-png");
+    pictures->append("Canvas Picture (SVG)\u2026", "win.export-canvas-svg");
+    pictures->append("Canvas Picture (PDF)\u2026", "win.export-canvas-pdf");
+    pictures->append("Space Snapshot (PNG)\u2026", "win.export-space-png");
+    exports->append_section(pictures);
+    file->append_submenu("Export", exports);
     menu->append_section(file);
 
     // s046: Undo / Redo, re-labelled live ("Undo Delete “Red”") and greyed

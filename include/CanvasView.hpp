@@ -8,6 +8,7 @@
 //   CanvasView_draw.cpp   -- on_draw: background, frames, threads, blocks,
 //                            rubber band, the hover hint card
 //   CanvasView_input.cpp  -- gestures, keys, scroll / pinch, the edit popover
+//   CanvasView_export.cpp -- s012 (M8): the whole map as a PNG / SVG / PDF
 //
 // The rules it keeps:
 //   * Every edit is ONE call into model::verbs (the journal's one door). A move
@@ -64,6 +65,14 @@ public:
     // s006: what covers the canvas's left edge (the toolbar) -- fit centres
     // the map in what is left. px, asked at each fit; null = nothing.
     void set_left_inset(std::function<int()> f) { m_left_inset = std::move(f); }
+
+    // s012 (M8): the whole map (this view's filter applied) as a picture, the
+    // way the canvas draws it at 1:1 -- no selection, hover, hint or grid.
+    // PNG at 2x; SVG / PDF in points (1 canvas px = 1 pt). "" = written, else why not.
+    enum class Picture { Png, Svg, Pdf };
+    std::string export_picture(const std::string& path, Picture kind);   // category: export
+    static constexpr double kExportPad = 40;     // world px round the map
+    static constexpr double kPngScale  = 2;      // PNG pixels per canvas px
 
     // s005 -- the tool the left button uses (the toolbar and keys set it).
     //   Select  the s003 gestures: click / drag an idea, band on empty, Shift: thread
@@ -135,6 +144,7 @@ private:
 
     // Scene cache. Invalidated by every map write (map_changed) and by a drag.
     std::optional<model::canvas::Scene> m_scene;
+    double                              m_zoom_override = 0;   // s012: > 0 while exporting (1:1)
     // The settle (R5.3 / R6.2): when a new scene moves what was on screen, each
     // box glides from where it was painted to where it now is. Paint only --
     // hits use the final scene. Never during a drag (the scene is frozen).

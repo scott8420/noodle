@@ -23,6 +23,15 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     add_action("save-as",       sigc::mem_fun(*this, &Shell::on_save_as));
     add_action("tidy",          sigc::mem_fun(*this, &Shell::on_tidy));
     add_action("open-example",  sigc::mem_fun(*this, &Shell::on_open_example));
+    // s012 (M8): File > Import, File > Export.
+    add_action("import",            sigc::mem_fun(*this, &Shell::on_import));
+    add_action("export-opml",       [this] { on_export(Export::Opml); });
+    add_action("export-markdown",   [this] { on_export(Export::Markdown); });
+    add_action("export-csv",        [this] { on_export(Export::Csv); });
+    add_action("export-canvas-png", [this] { on_export(Export::CanvasPng); });
+    add_action("export-canvas-svg", [this] { on_export(Export::CanvasSvg); });
+    add_action("export-canvas-pdf", [this] { on_export(Export::CanvasPdf); });
+    add_action("export-space-png",  [this] { on_export(Export::SpacePng); });
     add_action("fit",           [this] {
         if (m_view == View::Space) m_space.fit();
         else if (m_view == View::Canvas) m_canvas.fit();

@@ -61,6 +61,7 @@
 #include <gtkmm/glarea.h>
 #include <sigc++/signal.h>
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -118,6 +119,14 @@ public:
     void jump_to(const model::Uuid& id);                 // category: camera: into its container if need be, then anchor
     void set_flying(bool on);                            // category: camera: F -- move freely, look around
     bool flying() const { return m_flying; }
+
+    // ── s012 (M8): the snapshot ─────────────────────────────────────────────
+    // A PNG of the view as it stands, rendered offscreen at `scale` x the
+    // view's pixel size (capped at kSnapMax a side) on the next frame -- no hint
+    // card, no hover. `done(ok, error)` runs from the main loop afterwards.
+    void snapshot(const std::string& path, double scale,
+                  std::function<void(bool, const std::string&)> done);   // category: render
+    static constexpr int kSnapMax = 8192;
     // s010: how strongly ideas, threads and dots glow (the bloom's gain):
     // 0 = off, 1 = the s008 look, 2 = strongest (core::Prefs clamps). Saved by
     // the Shell; NOODLE_GLOW=0 still forces the bloom off whatever this says.
@@ -179,6 +188,9 @@ private:
     void free_glow();                                    // category: render
     void draw_glow(const glm::mat4& vp, GLint screen_fb, const GLint viewport[4]);   // category: render
     void draw_hint();                                    // category: render: the hint card, screen space, last
+    // s012: the passes, into any target (GTK's, or the snapshot's).
+    void draw_scene(GLint fb, const GLint viewport[4]);  // category: render
+    void take_snapshot(GLint screen_fb, const GLint viewport[4]);   // category: render: offscreen, read back, PNG
     model::canvas::Rect screen_box(const model::Uuid& id, const model::Vec3& at) const;   // category: render: an idea's box on screen, px
 
     // ── SpaceView_input.cpp ─────────────────────────────────────────────────
@@ -285,6 +297,14 @@ private:
     GLuint                m_prog_blur = 0, m_prog_add = 0;
     std::vector<float>    m_glow_ribbons;            // ribbon vertices (the ribbon layout), halo alpha
     std::vector<float>    m_glow_balls;              // ball vertices (the ball layout): rims, dots, auras
+
+    // s012: a snapshot asked for, taken on the next frame.
+    struct Snap {
+        std::string path;
+        double      scale = 2;
+        std::function<void(bool, const std::string&)> done;
+    };
+    std::optional<Snap>   m_snap;
 
     // M6: editing + the hint card.
     IdeaEditor            m_editor;

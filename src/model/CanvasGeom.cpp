@@ -165,4 +165,14 @@ Rect card_spot(const Rect& block, double cw, double ch, double vw, double vh) {
     return {x, y, cw, ch};
 }
 
+Rect extent(const Scene& s, double pad) {
+    if (s.box.empty()) return {0, 0, 0, 0};
+    double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+    for (const auto& [id, b] : s.box) {
+        x0 = std::min(x0, b.x); y0 = std::min(y0, b.y);
+        x1 = std::max(x1, b.x + b.w); y1 = std::max(y1, b.y + b.h);
+    }
+    return {x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad};
+}
+
 }  // namespace noodle::model::canvas

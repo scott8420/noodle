@@ -6,6 +6,7 @@
 #include "Log.hpp"
 #include "model/Examples.hpp"
 #include "model/io/Json.hpp"
+#include "model/io/Interchange.hpp"
 #include <giomm/resource.h>
 
 #include <gtkmm/label.h>
@@ -211,6 +212,86 @@ void Shell::after_replace() {  // helper
     m_filter.sync();
     update_undo_ui();
     update_title();
+}
+
+// s012 (M8): a file from another program becomes a NEW map -- unsaved, no
+// bundle (Save asks for a name), with the file's title. It counts as unsaved
+// work: closing asks first (docs/import-export.md #2).
+bool Shell::import_from(const std::filesystem::path& file) {  // helper
+    model::Map probe;
+    const auto r = model::io::import_file(probe, file);
+    if (!r.ok) {
+        if (auto lg = log::get(log::Area::Io)) lg->warn("import '{}': {}", file.string(), r.error);
+        show_error("Can't import that file", file.filename().string() + ": " + r.error);
+        return false;
+    }
+    model::io::import_file(m_map, file);   // a load (Map::Loading), not a step
+    m_doc.clear();
+    after_replace();
+    m_dirty = true;
+    update_title();
+    m_canvas.fit();
+    if (auto lg = log::get(log::Area::Io))
+        lg->info("imported '{}': {} ideas, {} threads, {} warnings", file.string(), m_map.idea_count(),
+                 m_map.thread_count(), r.warnings.size());
+    if (!r.warnings.empty()) {
+        std::string detail;
+        const std::size_t shown = std::min<std::size_t>(r.warnings.size(), 8);
+        for (std::size_t k = 0; k < shown; ++k) detail += "\u2022 " + r.warnings[k] + "\n";
+        if (r.warnings.size() > shown) detail += "\u2026 and " + std::to_string(r.warnings.size() - shown) + " more.";
+        show_error("Imported, with " + std::to_string(r.warnings.size()) + (r.warnings.size() == 1 ? " note" : " notes"),
+                   detail);
+    }
+    return true;
+}
+
+std::string Shell::export_stem() const {  // helper
+    std::string s = !m_doc.empty() ? m_doc.stem().string() : !m_map.title().empty() ? m_map.title() : "Untitled";
+    for (char& c : s) if (c == '/' || c == '\0') c = '-';
+    return s;
+}
+
+void Shell::export_to(Export what, const std::filesystem::path& file) {  // helper
+    using model::io::Format;
+    std::string err;
+    switch (what) {
+        case Export::Opml:
+        case Export::Markdown:
+        case Export::Csv: {
+            const Format f = what == Export::Opml ? Format::Opml : what == Export::Markdown ? Format::Markdown : Format::Csv;
+            if (!model::io::write_file(file, model::io::export_text(m_map, f), &err)) break;
+            if (auto lg = log::get(log::Area::Io)) lg->info("exported {} -> {}", model::io::extension(f), file.string());
+            return;
+        }
+        case Export::CanvasPng:
+        case Export::CanvasSvg:
+        case Export::CanvasPdf:
+            err = m_canvas.export_picture(file.string(), what == Export::CanvasPng   ? CanvasView::Picture::Png
+                                                         : what == Export::CanvasSvg ? CanvasView::Picture::Svg
+                                                                                     : CanvasView::Picture::Pdf);
+            if (err.empty()) return;
+            show_error("Can't export the canvas", err);
+            return;
+        case Export::SpacePng:
+            // The snapshot is the Space view as it stands: show it, and it is
+            // taken on its next frame.
+            // From another view, Space glides in when shown: let it arrive
+            // (the glide is ~1 s) before the picture is taken.
+            {
+                const bool was = in_space();
+                if (!was) show_view(View::Space);
+                auto take = [this, path = file.string()] {
+                    m_space.snapshot(path, 2.0, [this](bool ok, const std::string& why) {
+                        if (!ok) show_error("Can't take the snapshot", why);
+                    });
+                };
+                if (was) take();
+                else Glib::signal_timeout().connect_once(take, 1600);
+            }
+            return;
+    }
+    if (auto lg = log::get(log::Area::Io)) lg->error("export '{}': {}", file.string(), err);
+    show_error("Can't export the map", err);
 }
 
 // Unsaved changes? Ask: Save / Don't Save / Cancel. `then` runs once it is

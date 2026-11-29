@@ -178,6 +178,7 @@ std::string CanvasView::hit_thread(double wx, double wy) const {
 // ── the camera (not a step: R9.1) ───────────────────────────────────────────
 
 double CanvasView::zoom() const {
+    if (m_zoom_override > 0) return m_zoom_override;   // s012: an export draws at 1:1
     const double d = m_map.view(kView).camera.distance;
     return d > 0 ? std::clamp(10.0 / d, 0.15, 4.0) : 1.0;
 }

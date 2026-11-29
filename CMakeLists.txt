@@ -70,6 +70,11 @@ add_library(noodle_model STATIC
     src/model/SpaceNav.cpp
     # s011 (M7): the Outline / Board order and the filter presets
     src/model/Outline.cpp
+    # s012 (M8): import / export -- the funnel, then one pump per format
+    src/model/io/Interchange.cpp
+    src/model/io/Csv.cpp
+    src/model/io/Opml.cpp
+    src/model/io/Markdown.cpp
 )
 target_include_directories(noodle_model PUBLIC include)
 target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -86,6 +91,7 @@ add_executable(noodle_selftest
     src/selftest_wow.cpp
     src/selftest_nav.cpp
     src/selftest_outline.cpp
+    src/selftest_io.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
@@ -139,6 +145,7 @@ add_executable(noodle
     src/CanvasView.cpp
     src/CanvasView_draw.cpp
     src/CanvasView_input.cpp
+    src/CanvasView_export.cpp
     # s005: the vertical tool strip on the canvas
     src/CanvasToolbar.cpp
     src/IdeaEditor.cpp

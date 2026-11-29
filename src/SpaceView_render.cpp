@@ -4,11 +4,14 @@
 #include "Log.hpp"
 #include "model/SpaceWow.hpp"
 
+#include <cairomm/surface.h>
+#include <glibmm/main.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -322,6 +325,23 @@ bool SpaceView::on_render_gl(const Glib::RefPtr<Gdk::GLContext>&) {
     GLint screen_fb = 0, viewport[4] = {0, 0, 1, 1};
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &screen_fb);
     glGetIntegerv(GL_VIEWPORT, viewport);
+
+    if (m_snap) take_snapshot(screen_fb, viewport);   // s012: offscreen first, then the frame as usual
+    draw_scene(screen_fb, viewport);
+    glBindVertexArray(m_vao);
+    draw_hint();
+    if (m_animate) ensure_tick();   // M6: drift + pulse
+    // What was painted is where the next glide starts.
+    m_shown.clear();
+    for (const auto& [id, b] : s.blocks) m_shown[id] = painted(id);
+    glBindVertexArray(0);
+    m_camera_moved.emit();          // s009: the gizmo + readout follow the frame
+    return true;
+}
+
+// The passes, bottom -> top, into `fb` (GTK's, or the snapshot's target).
+void SpaceView::draw_scene(GLint fb, const GLint viewport[4]) {
+    const auto& s = scene();
     m_glow_ribbons.clear();
     m_glow_balls.clear();
 
@@ -338,16 +358,99 @@ bool SpaceView::on_render_gl(const Glib::RefPtr<Gdk::GLContext>&) {
         draw_containers(vp);
         draw_ribbons(vp);
         draw_blocks(vp);
-        if (m_glow_on && m_glow > 0.0 && m_prog_blur && m_prog_add) draw_glow(vp, screen_fb, viewport);
+        if (m_glow_on && m_glow > 0.0 && m_prog_blur && m_prog_add) draw_glow(vp, fb, viewport);
     }
-    draw_hint();
-    if (m_animate) ensure_tick();   // M6: drift + pulse
-    // What was painted is where the next glide starts.
-    m_shown.clear();
-    for (const auto& [id, b] : s.blocks) m_shown[id] = painted(id);
-    glBindVertexArray(0);
-    m_camera_moved.emit();          // s009: the gizmo + readout follow the frame
-    return true;
+}
+
+// ── s012 (M8): the snapshot ─────────────────────────────────────────────────
+
+void SpaceView::snapshot(const std::string& path, double scale,
+                         std::function<void(bool, const std::string&)> done) {
+    m_snap = Snap{path, std::clamp(scale, 0.5, 8.0), std::move(done)};
+    queue_render();
+}
+
+// The same passes into a target of our own at `scale` x the view's size, read
+// back, written as a PNG. Same aspect, same camera: the picture is the view.
+void SpaceView::take_snapshot(GLint screen_fb, const GLint viewport[4]) {
+    Snap snap = std::move(*m_snap);
+    m_snap.reset();
+    const auto finish = [snap](bool ok, std::string why) {
+        // Out of the render callback before anything touches the UI.
+        Glib::signal_idle().connect_once([snap, ok, why] { if (snap.done) snap.done(ok, why); });
+    };
+    GLint max_tex = 0, max_rb = 0, max_vp[2] = {0, 0};
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_tex);
+    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &max_rb);
+    glGetIntegerv(GL_MAX_VIEWPORT_DIMS, max_vp);
+    const int cap = std::max(256, std::min({kSnapMax, int(max_tex), int(max_rb), int(max_vp[0]), int(max_vp[1])}));
+    // `scale` x the view's size in its own (logical) pixels: 2 on a HiDPI
+    // screen is the screen's own sharpness.
+    int w = int(std::lround(std::max(1, get_width()) * snap.scale));
+    int h = int(std::lround(std::max(1, get_height()) * snap.scale));
+    if (std::max(w, h) > cap) {
+        const double f = double(cap) / std::max(w, h);
+        w = std::max(1, int(w * f));
+        h = std::max(1, int(h * f));
+    }
+
+    GLuint tex = 0, fbo = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    const bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+
+    std::vector<unsigned char> px;
+    if (complete) {
+        const GLint vp[4] = {0, 0, w, h};
+        glViewport(0, 0, w, h);
+        glClearColor(float(paint::kBg.r), float(paint::kBg.g), float(paint::kBg.b), 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        draw_scene(GLint(fbo), vp);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        px.resize(std::size_t(w) * h * 4);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, GLuint(screen_fb));
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glDeleteFramebuffers(1, &fbo);
+    glDeleteTextures(1, &tex);
+    if (!complete) {
+        if (auto lg = log::get(log::Area::Space)) lg->warn("snapshot: {}x{} target incomplete", w, h);
+        finish(false, "The graphics driver could not make a " + std::to_string(w) + " x " + std::to_string(h) + " picture.");
+        return;
+    }
+
+    // GL rows run bottom up, RGBA; Cairo's ARGB32 is a native-endian word per
+    // pixel, top down. Premultiplied in both (the passes blend that way).
+    auto surf = Cairo::ImageSurface::create(Cairo::Surface::Format::ARGB32, w, h);
+    surf->flush();
+    unsigned char* dst = surf->get_data();
+    const int stride = surf->get_stride();
+    for (int y = 0; y < h; ++y) {
+        const unsigned char* row = px.data() + std::size_t(h - 1 - y) * w * 4;
+        auto* out = reinterpret_cast<std::uint32_t*>(dst + std::size_t(y) * stride);
+        for (int x = 0; x < w; ++x) {
+            const unsigned char* p = row + x * 4;
+            out[x] = std::uint32_t(255) << 24 | std::uint32_t(p[0]) << 16 | std::uint32_t(p[1]) << 8 | p[2];
+        }
+    }
+    surf->mark_dirty();
+    try {
+        surf->write_to_png(snap.path);
+    } catch (const std::exception& e) {
+        finish(false, std::string("Can't write ") + snap.path + ": " + e.what());
+        return;
+    }
+    if (auto lg = log::get(log::Area::Space)) lg->info("snapshot {}x{} -> {}", w, h, snap.path);
+    finish(true, {});
 }
 
 void SpaceView::draw_background() {

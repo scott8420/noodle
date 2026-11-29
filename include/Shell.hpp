@@ -58,6 +58,9 @@
 //                                          + Shell_helpers.cpp (apply_drawers)
 //   "Where is the canvas?"              -> CanvasView.hpp (its own split class);
 //                                          placed in Shell_zones.cpp (build_shell)
+//   "Where are Import / Export?"        -> Shell_handlers.cpp (on_import / on_export)
+//                                          + Shell_helpers.cpp (import_from / export_to);
+//                                          the formats are model/io/Interchange.hpp
 //   "What do New / Open / Save do?"     -> Shell_handlers.cpp (on_new / on_open / on_save*)
 //                                          + Shell_helpers.cpp (open_bundle / save_to / confirm_discard)
 //   "Where is the 3D view?"            -> SpaceView.hpp (its own split class);
@@ -104,6 +107,11 @@ private:
     void on_save_as();                           // category: handler: pick a name -> <name>.noodle
     void on_open_example();                      // category: handler: File > Open Example > HSV (asks first if unsaved)
     void on_tidy();                              // category: handler: forget the canvas's hand positions (a step)
+    // s012 (M8): import / export. An import is a new, unsaved map (like Open);
+    // an export writes a file and changes nothing.
+    enum class Export { Opml, Markdown, Csv, CanvasPng, CanvasSvg, CanvasPdf, SpacePng };
+    void on_import();                            // category: handler: pick a .csv / .opml / .md (asks first if unsaved)
+    void on_export(Export what);                 // category: handler: pick a name, then export_to
     bool on_close_request() override;            // category: handler: unsaved changes? ask
     // The edge-drawer stone. core::Drawers decides; apply_drawers paints.
     void on_toggle_left_drawer();                // category: handler: tab / F9 / menu
@@ -119,6 +127,9 @@ private:
     bool open_bundle(const std::filesystem::path& dir);   // category: helper: load, or say why not
     bool open_example();                          // category: helper: the HSV map out of the gresource (unsaved, no bundle)
     bool save_to(const std::filesystem::path& dir);       // category: helper: write, or say why not
+    bool import_from(const std::filesystem::path& file);  // category: helper: s012 -- a new map from it, or say why not
+    void export_to(Export what, const std::filesystem::path& file);   // category: helper: s012 -- write it, or say why not
+    std::string export_stem() const;              // category: helper: s012 -- the name an export is offered
     void after_replace();                         // category: helper: a new document -- journal, canvas, title
     void confirm_discard(std::function<void()> then);     // category: helper: "Save changes?" before losing them
     void show_error(const std::string& heading, const std::string& detail);   // category: helper
