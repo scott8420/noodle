@@ -3,6 +3,7 @@
 
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
+#include <gtkmm/dropdown.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/image.h>
 #include <gtkmm/label.h>
@@ -21,6 +22,7 @@ namespace noodle::widgets {
 
 using Box            = Named<Gtk::Box>;
 using Button         = Named<Gtk::Button>;
+using DropDown       = Named<Gtk::DropDown>;
 using Entry          = Named<Gtk::Entry>;
 using Image          = Named<Gtk::Image>;
 using Label          = Named<Gtk::Label>;

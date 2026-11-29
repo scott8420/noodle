@@ -1,6 +1,7 @@
 #include "Shell.hpp"
 #include "Log.hpp"
 #include "core/Recents.hpp"
+#include "model/io/Bundle.hpp"
 
 #include <giomm/simpleactiongroup.h>
 #include <gtkmm/eventcontrollerkey.h>
@@ -16,7 +17,12 @@ namespace noodle {
 
 void Shell::bind_actions() {  // bindings: actions + recents group
     // Plain win.* actions -> handler bodies (Shell_handlers.cpp).
-    add_action("pick-folder",   sigc::mem_fun(*this, &Shell::on_pick_folder));
+    add_action("new",           sigc::mem_fun(*this, &Shell::on_new));
+    add_action("open",          sigc::mem_fun(*this, &Shell::on_open));
+    add_action("save",          sigc::mem_fun(*this, &Shell::on_save));
+    add_action("save-as",       sigc::mem_fun(*this, &Shell::on_save_as));
+    add_action("tidy",          sigc::mem_fun(*this, &Shell::on_tidy));
+    add_action("fit",           [this] { m_canvas.fit(); });
     add_action("dump-registry", sigc::mem_fun(*this, &Shell::on_dump_registry));
     add_action("about",         sigc::mem_fun(*this, &Shell::on_about));
     add_action("shortcuts",     sigc::mem_fun(*this, &Shell::on_shortcuts));
@@ -42,35 +48,28 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     group->add_action(m_recents_clear);
     insert_action_group("recents", group);
 
-    // Now that the group exists, load the persisted list (prunes stale folders).
+    // Now that the group exists, load the persisted list (prunes stale
+    // folders), keeping only what is still a map.
     m_recents = core::load_recents(m_recents_file);
+    std::erase_if(m_recents, [](const std::string& p) { return !model::io::is_bundle(p); });
 
-    // ── s046: the undo stone ────────────────────────────────────────────────
-    // Undo / Redo are held so update_undo_ui can grey them; the stone verbs
-    // are plain actions the page's buttons name.
+    // ── the map's undo (s046 journal, s002 model, s003 canvas) ──────────────
     m_act_undo = add_action("undo", sigc::mem_fun(*this, &Shell::on_undo));
     m_act_redo = add_action("redo", sigc::mem_fun(*this, &Shell::on_redo));
-    add_action("stone-add",    sigc::mem_fun(*this, &Shell::on_stone_add));
-    add_action("stone-delete", sigc::mem_fun(*this, &Shell::on_stone_delete));
-    add_action("stone-up",     sigc::mem_fun(*this, &Shell::on_stone_up));
-    add_action("stone-down",   sigc::mem_fun(*this, &Shell::on_stone_down));
 
-    // The model <-> journal <-> UI wiring. The store asks the journal whether
+    // The model <-> journal <-> canvas wiring. The map asks the journal whether
     // the door is open (the one-door guard); the journal reads the selection
-    // and tells the UI when Undo / Redo change; the store's changes repaint.
-    m_stones.set_door([this] { return m_journal.open(); });
-    m_stones.set_on_change([this] { queue_stones_repaint(); });
-    m_journal.set_selection_source([this] {
-        return m_sel.empty() ? std::vector<std::string>{} : std::vector<std::string>{m_sel};
+    // from the canvas (as store keys) and tells the UI when Undo / Redo
+    // change; every write redraws the canvas. A journal change after the last
+    // save is what "unsaved" means.
+    m_map.set_door([this] { return m_journal.open(); });
+    m_map.set_on_change([this] { m_canvas.map_changed(); });
+    m_journal.set_selection_source([this] { return m_canvas.selection_keys(); });
+    m_journal.set_on_change([this] {
+        update_undo_ui();
+        if (m_journal.size() > 0 && !m_dirty) { m_dirty = true; update_title(); }
     });
-    m_journal.set_on_change([this] { update_undo_ui(); });
-    {
-        core::Stones::Loading load(m_stones);   // fixture data: not a user choice
-        for (const char* n : {"Ruby", "Jade", "Onyx", "Opal"}) {
-            const auto id = m_stones.fresh_id();
-            m_stones.put(id, core::Stone{n, 3, m_stones.pos_after({})});
-        }
-    }
+    load_starter();
 
     // ── Ctrl+Z from ANYWHERE but a text box ─────────────────────────────────
     // NOT an accelerator: a set_accels_for_action chord fires before the

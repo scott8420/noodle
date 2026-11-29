@@ -24,23 +24,38 @@ add_library(noodle_core STATIC
     # can't drift. GTK-free, so it lives in core and the selftest guards it
     # headless -- a pure test proves no two chords collide.
     src/core/Shortcuts.cpp
-    # The UNDO paradigm (s046): core/Undo.hpp is the journal (header-only, a
-    # template over the app's store); Stones is the demo model + its verbs +
-    # the verb table the selftest gate walks. docs/undo.md.
-    src/core/Stones.cpp
-    # The QUICK-SETTINGS-TILE stone: the app side of what the tile sends --
-    # cleaned and capped on arrival, the C++ twin of the tile's lib.js.
-    # docs/quick-settings-tile.md.
-    src/core/TileText.cpp
+    # core/Undo.hpp is the journal (header-only, a template over the app's
+    # store). Its own tests use core::Stones, a selftest-only fixture (below).
 )
 target_include_directories(noodle_core PUBLIC include)
 # Vendored nlohmann/json (header-only, MIT), PRIVATE -- an implementation detail
 # of the pump, no consumer inherits the include (CANON: surprise-free build).
 target_include_directories(noodle_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 
-# ── Headless selftest -- exercises the core with no display ────────────────────
-add_executable(noodle_selftest src/selftest.cpp)
-target_link_libraries(noodle_selftest PRIVATE noodle_core)
+# ── noodle_model -- M1: the map, its verbs, hops, the file pumps ───────────────
+# GTK-free like noodle_core (RULES: "model/ is GTK-free and selftested"): no
+# gtkmm on the link line, so a UI include under model/ fails to compile.
+# docs/model.md is the design; every verb is walked by the selftest gate.
+add_library(noodle_model STATIC
+    src/model/Map.cpp
+    src/model/Hops.cpp
+    src/model/Verbs.cpp
+    src/model/CanvasGeom.cpp
+    src/model/io/Json.cpp
+    src/model/io/Bundle.cpp
+)
+target_include_directories(noodle_model PUBLIC include)
+target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+
+# ── Headless selftest -- exercises the core and the model with no display ──────
+# core/Stones is the journal's own test fixture (the smallest store that meets
+# its contract); it is compiled here only, never into the app.
+add_executable(noodle_selftest
+    src/selftest.cpp
+    src/selftest_model.cpp
+    src/core/Stones.cpp
+)
+target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
 
 # ── App resources (gresource) -- the RESOURCE-PIPELINE paradigm ────────────────
 # glib-compile-resources embeds resources/noodle.gresource.xml into a C source;
@@ -83,12 +98,16 @@ add_executable(noodle
     src/Shell_bindings.cpp
     src/Shell_handlers.cpp
     src/Shell_helpers.cpp
+    # s003 (M2): the canvas -- a split class like Shell (index: include/CanvasView.hpp)
+    src/CanvasView.cpp
+    src/CanvasView_draw.cpp
+    src/CanvasView_input.cpp
     src/AboutWindow.cpp
     src/ShortcutsDialog.cpp
     src/Registry.cpp
     src/Log.cpp
 )
 target_include_directories(noodle PRIVATE include ${GTKMM_INCLUDE_DIRS})
-target_link_libraries(noodle     PRIVATE ${GTKMM_LIBRARIES} noodle_core spdlog::spdlog)
+target_link_libraries(noodle     PRIVATE ${GTKMM_LIBRARIES} noodle_core noodle_model spdlog::spdlog)
 target_link_directories(noodle   PRIVATE ${GTKMM_LIBRARY_DIRS})
 target_compile_options(noodle    PRIVATE ${GTKMM_CFLAGS_OTHER})

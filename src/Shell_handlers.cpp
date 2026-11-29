@@ -1,5 +1,5 @@
 #include "Shell.hpp"
-#include "core/TileText.hpp"
+#include "model/Verbs.hpp"
 
 #include <memory>
 #include <glibmm/main.h>
@@ -8,6 +8,7 @@
 #include "Log.hpp"
 #include "Registry.hpp"
 #include "core/Recents.hpp"
+#include "model/io/Bundle.hpp"
 
 #include <gtkmm/filedialog.h>
 #include <giomm/asyncresult.h>
@@ -20,45 +21,25 @@
 
 namespace noodle {
 
-void Shell::on_pick_folder() {  // handler: folder chooser -> remember it
-    auto dialog = Gtk::FileDialog::create();
-    dialog->set_title("Pick a folder to remember");
-    dialog->select_folder(*this,
-        [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
-            try {
-                auto dir = dialog->select_folder_finish(result);
-                if (!dir) return;
-                const std::string folder = dir->get_path();
-                if (!folder.empty()) note_recent(folder);
-            } catch (const Glib::Error& e) {
-                if (auto lg = log::get(log::Area::Shell))
-                    lg->info("pick-folder: dialog dismissed ({})", e.what());
-            }
-        });
-}
-
-void Shell::on_recent_open(const std::string& path) {  // handler: open a recent
+void Shell::on_recent_open(const std::string& path) {  // handler: open a recent map
     if (path.empty()) return;
-    // A real app would load the project here. The seed just proves the routing:
-    // a vanished folder self-prunes; a live one is promoted back to the front.
-    if (!std::filesystem::exists(path)) {
+    // A vanished (or no longer a map) folder self-prunes; a live one opens and
+    // is promoted back to the front.
+    if (!model::io::is_bundle(path)) {
         core::recents_remove(m_recents, path);
         core::save_recents(m_recents_file, m_recents);
         rebuild_recents_menu();
-        rebuild_recents_page();
-        if (auto lg = log::get(log::Area::Recents))
-            lg->warn("open '{}': gone -- pruned", path);
+        if (auto lg = log::get(log::Area::Recents)) lg->warn("open '{}': gone -- pruned", path);
+        show_error("That map is gone", path + "\nis no longer a Noodle map. It was taken off the list.");
         return;
     }
-    if (auto lg = log::get(log::Area::Recents)) lg->info("open '{}'", path);
-    note_recent(path);   // move-to-front
+    confirm_discard([this, path] { open_bundle(path); });
 }
 
 void Shell::on_recent_clear() {  // handler: empty the recents list
     m_recents.clear();
     core::save_recents(m_recents_file, m_recents);
     rebuild_recents_menu();
-    rebuild_recents_page();
 }
 
 void Shell::on_dump_registry() {  // handler: print the live widget tree
@@ -83,68 +64,94 @@ void Shell::on_about() {  // handler: open the About window (dialog-lifetime exe
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// s046 -- the undo stone's handlers. Each verb is ONE call into core::stones
-// (which goes through the journal) and then says where the selection goes.
-// None of them writes m_stones directly: the selftest's gate would not see a
-// handler that did, so the rule is kept here by hand -- handlers call verbs.
+// Undo / Redo -- the journal hands back the selection the step had; the canvas
+// takes it (store keys: "i:<uuid>", "t:<uuid>", "p:canvas|<uuid>").
 // ─────────────────────────────────────────────────────────────────────────────
 void Shell::on_undo() {  // handler: take the last step back
     const auto r = m_journal.undo();
     if (!r.done) return;
-    m_sel = r.selection.empty() ? std::string{} : r.selection.front();
-    m_undo_said.set_text("Undid: " + r.label);
-    select_stone(m_sel, true);
+    m_canvas.apply_keys(r.selection);
     if (auto lg = log::get(log::Area::Shell)) lg->info("undo: {}", r.label);
 }
 
 void Shell::on_redo() {  // handler: put the undone step back
     const auto r = m_journal.redo();
     if (!r.done) return;
-    m_sel = r.selection.empty() ? std::string{} : r.selection.front();
-    m_undo_said.set_text("Redid: " + r.label);
-    select_stone(m_sel, true);
+    m_canvas.apply_keys(r.selection);
     if (auto lg = log::get(log::Area::Shell)) lg->info("redo: {}", r.label);
 }
 
-void Shell::on_stone_add() {  // handler: a new stone just below the selection
-    const auto id = core::stones::add(m_journal, m_stones, "Stone", m_sel);
-    m_journal.reselect({id});
-    m_sel = id;
-    select_stone(id, false);
-    m_stone_name.grab_focus();   // name it next -- the field keeps its own Ctrl+Z
+// ─────────────────────────────────────────────────────────────────────────────
+// s003 -- File. A map is a .noodle FOLDER, so Open picks a folder and Save As
+// asks for a name and makes <name>.noodle (model/io/Bundle). Nothing that
+// would lose unsaved work happens without "Save changes?" first.
+// ─────────────────────────────────────────────────────────────────────────────
+void Shell::on_new() {  // handler: an empty map
+    confirm_discard([this] {
+        {
+            model::Map::Loading load(m_map);   // a new document is not a step
+            m_map.reset();
+        }
+        m_doc.clear();
+        after_replace();
+        if (auto lg = log::get(log::Area::Io)) lg->info("new map");
+    });
 }
 
-void Shell::on_stone_delete() {  // handler: delete; the neighbour takes the selection
-    if (m_sel.empty()) return;
-    const auto next = core::stones::neighbour(m_stones, m_sel);
-    if (!core::stones::remove(m_journal, m_stones, m_sel)) return;
-    m_sel = next;
-    m_journal.reselect(next.empty() ? std::vector<std::string>{} : std::vector<std::string>{next});
-    select_stone(next, true);   // the KEYBOARD goes with it: the next Ctrl+Z lands
+void Shell::on_open() {  // handler: pick a .noodle folder
+    confirm_discard([this] {
+        auto dialog = Gtk::FileDialog::create();
+        dialog->set_title("Open a Noodle map (a .noodle folder)");
+        dialog->set_modal(true);
+        dialog->select_folder(*this, [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
+            try {
+                auto dir = dialog->select_folder_finish(result);
+                if (dir && !dir->get_path().empty()) open_bundle(dir->get_path());
+            } catch (const Glib::Error& e) {
+                if (auto lg = log::get(log::Area::Io)) lg->info("open: dismissed ({})", e.what());
+            }
+        });
+    });
 }
 
-void Shell::on_stone_up() {  // handler
-    if (!m_sel.empty() && core::stones::move_up(m_journal, m_stones, m_sel)) select_stone(m_sel, true);
+void Shell::on_save() {  // handler: to its bundle, or ask where
+    if (m_doc.empty()) { on_save_as(); return; }
+    save_to(m_doc);
 }
 
-void Shell::on_stone_down() {  // handler
-    if (!m_sel.empty() && core::stones::move_down(m_journal, m_stones, m_sel)) select_stone(m_sel, true);
+void Shell::on_save_as() {  // handler: a name -> <name>.noodle
+    auto dialog = Gtk::FileDialog::create();
+    dialog->set_title("Save the map as");
+    dialog->set_modal(true);
+    const std::string base = m_map.title().empty() ? std::string("Untitled") : m_map.title();
+    dialog->set_initial_name(m_doc.empty() ? base + model::io::kBundleExt : m_doc.filename().string());
+    dialog->save(*this, [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
+        try {
+            auto file = dialog->save_finish(result);
+            if (!file || file->get_path().empty()) return;
+            const auto dir = model::io::with_ext(file->get_path());
+            std::error_code ec;
+            // The chooser may offer to "replace" a folder; only a map may be replaced.
+            if (std::filesystem::exists(dir, ec) && !model::io::is_bundle(dir) &&
+                !(std::filesystem::is_directory(dir, ec) && std::filesystem::is_empty(dir, ec))) {
+                show_error("Can't save there", dir.string() + "\nexists and is not a Noodle map.");
+                return;
+            }
+            save_to(dir);
+        } catch (const Glib::Error& e) {
+            if (auto lg = log::get(log::Area::Io)) lg->info("save-as: dismissed ({})", e.what());
+        }
+    });
 }
 
-void Shell::on_stone_rename() {  // handler: Enter in the name field, or leaving it
-    if (m_painting || m_sel.empty()) return;
-    const auto v = m_stones.get(m_sel);
-    const std::string name = m_stone_name.get_text();
-    if (v && v->name != name) core::stones::rename(m_journal, m_stones, m_sel, name);
+void Shell::on_tidy() {  // handler: forget the canvas's hand positions (one step)
+    model::verbs::tidy(m_journal, m_map, model::views::kCanvas);
 }
 
-void Shell::on_stone_size() {  // handler: the slider moved
-    if (m_painting || m_sel.empty()) return;
-    const int n = static_cast<int>(m_stone_size.get_value() + 0.5);
-    // Mid-drag the gesture is open and this is just a write inside it; by
-    // keys or the wheel it is a step that merges with the presses before it.
-    if (m_journal.in_gesture()) core::stones::drag_to(m_journal, m_stones, m_sel, n);
-    else                        core::stones::resize(m_journal, m_stones, m_sel, n);
+bool Shell::on_close_request() {  // handler: the window's X / Ctrl+Q
+    if (!m_dirty || m_closing) return false;   // false: let it close
+    confirm_discard([this] { m_closing = true; close(); });
+    return true;                                // true: not yet
 }
 
 // ── The edge drawers ────────────────────────────────────────────────────────
@@ -159,40 +166,6 @@ void Shell::on_toggle_right_drawer() {  // handler: tab / Shift+F9 / menu
 
 void Shell::on_close_drawers() {        // handler: scrim click / Esc
     if (m_drawers.close()) apply_drawers();
-}
-
-// ── The quick-settings-tile stone ──────────────────────────────────────────
-// App's actions call these. Both end in take_text, which owns the rules.
-
-void Shell::receive_text(const std::string& raw) {  // handler: the tile / --send TEXT
-    take_text(raw, static_cast<int>(core::tile::Where::Line));
-}
-
-void Shell::receive_clipboard() {  // handler: --send-clipboard / desktop action
-    m_stack.set_visible_child("tile");
-    present();
-    // On Wayland only the focused window may read the clipboard, so wait until
-    // this window is active (or ~1.5 s, then try anyway). The tile itself never
-    // needs this: the shell reads the clipboard and sends receive-text.
-    auto done = std::make_shared<bool>(false);
-    auto conn = std::make_shared<sigc::connection>();
-    auto read = [this, done, conn]() {
-        if (*done) return;
-        *done = true;
-        conn->disconnect();
-        get_clipboard()->read_text_async([this](Glib::RefPtr<Gio::AsyncResult>& res) {
-            std::string text;
-            try {
-                text = get_clipboard()->read_text_finish(res);
-            } catch (const Glib::Error& e) {
-                if (auto lg = log::get(log::Area::Shell)) lg->warn("tile: clipboard read failed: {}", e.what());
-            }
-            take_text(text, static_cast<int>(core::tile::Where::Clipboard));
-        });
-    };
-    if (is_active()) { read(); return; }
-    *conn = property_is_active().signal_changed().connect([this, read] { if (is_active()) read(); });
-    Glib::signal_timeout().connect_once(read, 1500);
 }
 
 }  // namespace noodle

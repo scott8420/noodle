@@ -1,9 +1,13 @@
 #include "Shell.hpp"
-#include "core/TileText.hpp"
+#include "model/Hops.hpp"
 #include "core/Recents.hpp"
+#include "model/io/Bundle.hpp"
 #include "Log.hpp"
 
 #include <gtkmm/label.h>
+#include <gtkmm/alertdialog.h>
+#include <gtkmm/filedialog.h>
+#include <giomm/file.h>
 #include <gtkmm/editable.h>
 #include <gtkmm/textview.h>
 #include <glibmm/main.h>
@@ -22,7 +26,7 @@ namespace noodle {
 std::string Shell::recents_file() const {  // helper: XDG path (UI-side resolution)
     // The UI resolves the XDG dir (Glib here) and hands the core a plain path --
     // the core stays GTK-free (docs/two-layer-seam.md).
-    return (std::filesystem::path(Glib::get_user_data_dir()) / "noodle" / "recent.json")
+    return (std::filesystem::path(Glib::get_user_data_dir()) / "noodle" / "recent-maps.json")
         .string();
 }
 
@@ -31,7 +35,6 @@ void Shell::note_recent(const std::string& path) {  // helper: push + persist + 
     core::recents_add(m_recents, path);
     core::save_recents(m_recents_file, m_recents);
     rebuild_recents_menu();
-    rebuild_recents_page();
 }
 
 void Shell::rebuild_recents_menu() {  // helper: repaint the submenu
@@ -67,86 +70,136 @@ void Shell::rebuild_recents_menu() {  // helper: repaint the submenu
     if (m_recents_clear) m_recents_clear->set_enabled(!m_recents.empty());
 }
 
-void Shell::rebuild_recents_page() {  // helper: repaint the live list page
-    // Clear existing rows.
-    while (auto* row = m_recents_list.get_row_at_index(0))
-        m_recents_list.remove(*row);
+// ─────────────────────────────────────────────────────────────────────────────
+// s003 -- the document: starter map, open, save, "Save changes?", the title.
+// ─────────────────────────────────────────────────────────────────────────────
 
-    if (m_recents.empty()) {
-        auto* empty = Gtk::make_managed<Gtk::Label>("(nothing remembered yet)");
-        empty->set_xalign(0.0f);
-        empty->set_margin(12);
-        m_recents_list.append(*empty);
-        return;
+// The s001 Colour example, LOADED: not a user choice, not undoable, not
+// "unsaved". It is what a first run shows; File > New gives an empty map.
+void Shell::load_starter() {  // helper
+    {
+        model::Map::Loading load(m_map);
+        m_map.reset();
+        auto add = [&](const char* title, model::Kind k, const std::string& from) {
+            model::Idea i;
+            i.id = m_map.ids().next();
+            i.kind = k;
+            i.shape = model::default_shape(k);
+            i.title = title;
+            i.order = m_map.next_order();
+            m_map.put(model::key::idea(i.id), model::Record{i});
+            if (!from.empty()) {
+                model::Thread t;
+                t.id = m_map.ids().next();
+                t.a = from;
+                t.b = i.id;
+                t.order = m_map.next_order();
+                m_map.put(model::key::thread(t.id), model::Record{t});
+            }
+            return i.id;
+        };
+        const auto colour = add("Colour", model::Kind::Core, {});
+        for (const char* n : {"Red", "Green", "Blue"}) add(n, model::Kind::Part, colour);
+        m_map.set_focus(colour);
     }
-    for (const auto& p : m_recents) {
-        auto* lbl = Gtk::make_managed<Gtk::Label>(p);
-        lbl->set_xalign(0.0f);
-        lbl->set_margin(8);
-        lbl->set_selectable(true);
-        m_recents_list.append(*lbl);
-    }
+    m_doc.clear();
+    after_replace();
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// s046 -- the undo stone's helpers.
-// ─────────────────────────────────────────────────────────────────────────────
+// Load the bundle at `dir`. The load is tried on a scratch map first: a map
+// that won't load (bad JSON, a newer format, ...) is refused with its reason
+// and the map on screen is untouched -- load is all-or-nothing (model.md #18).
+bool Shell::open_bundle(const std::filesystem::path& dir) {  // helper
+    {
+        model::Map probe;
+        const auto r = model::io::load(probe, dir);
+        if (!r.ok) {
+            if (auto lg = log::get(log::Area::Io)) lg->warn("open '{}': {}", dir.string(), r.error);
+            show_error("Can't open that map", dir.filename().string() + ": " + r.error);
+            return false;
+        }
+    }
+    const auto r = model::io::load(m_map, dir);   // Bundle loads under Map::Loading: not a step
+    m_doc = dir;
+    after_replace();
+    note_recent(dir.string());
+    if (auto lg = log::get(log::Area::Io))
+        lg->info("opened '{}': {} ideas, {} threads", dir.string(), m_map.idea_count(), m_map.thread_count());
+    if (!r.missing_images.empty())
+        show_error("Some images are missing",
+                   std::to_string(r.missing_images.size()) + " image(s) the map names are not in the bundle. "
+                   "The ideas keep their references.");
+    return true;
+}
 
-// One repaint per idle, AFTER the writes that caused it. A verb can write
-// several records (a move writes two); repainting per write would rebuild the
-// list mid-verb, and a row rebuilt under a live click or a focused row is torn
-// down (jot s045: "open UI after the rebuild you caused").
-void Shell::queue_stones_repaint() {  // helper
-    if (m_repaint_queued) return;
-    m_repaint_queued = true;
-    Glib::signal_idle().connect_once([this]() {
-        m_repaint_queued = false;
-        repaint_stones();
+bool Shell::save_to(const std::filesystem::path& dir) {  // helper
+    // `from`: where the map's images live now -- the old bundle on Save As.
+    const auto r = model::io::save(m_map, dir, m_doc);
+    if (!r.ok) {
+        if (auto lg = log::get(log::Area::Io)) lg->error("save '{}': {}", dir.string(), r.error);
+        show_error("Can't save the map", r.error);
+        return false;
+    }
+    m_doc = dir;
+    m_dirty = false;
+    note_recent(dir.string());
+    update_title();
+    if (auto lg = log::get(log::Area::Io)) lg->info("saved '{}'", dir.string());
+    return true;
+}
+
+// A different document is on screen: no step carries over, nothing is
+// selected, nothing is unsaved.
+void Shell::after_replace() {  // helper
+    m_journal.clear();
+    m_dirty = false;
+    m_canvas.map_replaced();
+    update_undo_ui();
+    update_title();
+}
+
+// Unsaved changes? Ask: Save / Don't Save / Cancel. `then` runs once it is
+// safe (saved, or the user chose to lose them).
+void Shell::confirm_discard(std::function<void()> then) {  // helper
+    if (!m_dirty) { then(); return; }
+    auto dialog = Gtk::AlertDialog::create("Save changes to “" +
+        (m_doc.empty() ? std::string("Untitled") : m_doc.stem().string()) + "”?");
+    dialog->set_detail("Your changes will be lost if you don't save them.");
+    dialog->set_buttons({"Cancel", "Don't Save", "Save"});
+    dialog->set_cancel_button(0);
+    dialog->set_default_button(2);
+    dialog->set_modal(true);
+    dialog->choose(*this, [this, dialog, then](const Glib::RefPtr<Gio::AsyncResult>& result) {
+        int answer = 0;
+        try { answer = dialog->choose_finish(result); } catch (const Glib::Error&) { answer = 0; }
+        if (answer == 1) { m_dirty = false; then(); return; }
+        if (answer != 2) return;
+        if (!m_doc.empty()) { if (save_to(m_doc)) then(); return; }
+        // Never saved: Save As first; carry on only if it saved.
+        auto save = Gtk::FileDialog::create();
+        save->set_title("Save the map as");
+        save->set_modal(true);
+        save->set_initial_name("Untitled" + std::string(model::io::kBundleExt));
+        save->save(*this, [this, save, then](const Glib::RefPtr<Gio::AsyncResult>& res) {
+            try {
+                auto file = save->save_finish(res);
+                if (file && !file->get_path().empty() && save_to(model::io::with_ext(file->get_path()))) then();
+            } catch (const Glib::Error&) {}
+        });
     });
 }
 
-// The list and the detail fields, from the model. Setting a field here is not a
-// user choice: m_painting keeps the field's own signal from writing it back.
-void Shell::repaint_stones() {  // helper
-    m_painting = true;
-    while (auto* c = m_stone_list.get_first_child()) m_stone_list.remove(*c);
-    Gtk::ListBoxRow* chosen = nullptr;
-    for (const auto& id : m_stones.ids()) {
-        const auto v = m_stones.get(id);
-        auto row = Gtk::make_managed<Gtk::ListBoxRow>();
-        row->set_name(id);   // the row carries its stone's id
-        auto label = Gtk::make_managed<Gtk::Label>(
-            v->name + "   ·   size " + std::to_string(v->size));
-        label->set_xalign(0.0f);
-        label->set_margin(6);
-        row->set_child(*label);
-        m_stone_list.append(*row);
-        if (id == m_sel) chosen = row;
-    }
-    if (chosen) m_stone_list.select_row(*chosen);
-    else        m_stone_list.unselect_all();
-
-    const auto v = m_sel.empty() ? std::nullopt : m_stones.get(m_sel);
-    m_stone_name.set_sensitive(v.has_value());
-    m_stone_size.set_sensitive(v.has_value());
-    // Never overwrite a field the user is typing in.
-    if (!m_stone_name.has_focus() || !v) m_stone_name.set_text(v ? v->name : std::string{});
-    if (!m_journal.in_gesture()) m_stone_size.set_value(v ? v->size : 1);
-    m_painting = false;
-
-    if (m_keys_to_list) {
-        m_keys_to_list = false;
-        if (chosen) chosen->grab_focus();
-        else        m_stone_list.grab_focus();
-    }
+void Shell::show_error(const std::string& heading, const std::string& detail) {  // helper
+    auto dialog = Gtk::AlertDialog::create(heading);
+    dialog->set_detail(detail);
+    dialog->set_modal(true);
+    dialog->show(*this);
 }
 
-// Select a stone (and, with `keys`, give its row the keyboard) once the
-// repaint the last write queued has run.
-void Shell::select_stone(const std::string& id, bool keys) {  // helper
-    m_sel = id;
-    m_keys_to_list = m_keys_to_list || keys;
-    queue_stones_repaint();
+// "• Novel — Noodle": the bundle's name, a dot while there are unsaved steps.
+void Shell::update_title() {  // helper
+    const std::string name = m_doc.empty() ? std::string("Untitled") : m_doc.stem().string();
+    set_title((m_dirty ? "\u2022 " : "") + name + " \u2014 Noodle");
 }
 
 // Undo / Redo say what they would do, and grey when there is nothing: the
@@ -182,43 +235,19 @@ void Shell::apply_drawers() {  // helper: revealers + scrim from m_drawers
     m_left_drawer.set_reveal_child(m_drawers.is_open(Side::Left));
     m_right_drawer.set_reveal_child(m_drawers.is_open(Side::Right));
     m_scrim.set_visible(m_drawers.scrim());
-    if (!m_drawers.scrim()) m_stack.grab_focus();
+    if (!m_drawers.scrim()) m_canvas.grab_focus();
     if (auto lg = log::get(log::Area::Shell))
         lg->info("drawers: {}", m_drawers.is_open(Side::Left)  ? "left open"
                               : m_drawers.is_open(Side::Right) ? "right open" : "closed");
 }
 
 void Shell::refresh_right_drawer() {  // helper: the report drawer refreshes on open
-    const auto n = m_stones.ids().size();
     m_right_report.set_markup(
         "Read each time it opens, not kept live.\n\n"
-        "Stones on the Undo page: <b>" + std::to_string(n) + "</b>\n"
-        "Recent folders: <b>" + std::to_string(m_recents.size()) + "</b>\n\n"
-        "In a game this is the scorecard and the stats.");
-}
-
-// The quick-settings-tile stone: the one place arriving text is judged. Cleaned
-// and capped by core::tile (the C++ twin of the tile's lib.js), listed newest
-// first, the page shown, the window raised. `where` is core::tile::Where.
-void Shell::take_text(const std::string& raw, int where) {  // helper: clean, cap, list, show
-    const auto req = core::tile::request(raw, static_cast<core::tile::Where>(where));
-    m_stack.set_visible_child("tile");
-    if (!req.error.empty()) {
-        m_tile_said.set_text(req.error);
-        if (auto lg = log::get(log::Area::Shell)) lg->info("tile: refused -- {}", req.error);
-    } else if (!req.text.empty()) {
-        auto row = Gtk::make_managed<Gtk::Label>(req.text);
-        row->set_xalign(0.0f);
-        row->set_wrap(true);
-        row->set_selectable(true);
-        row->set_margin(6);
-        m_tile_list.prepend(*row);
-        m_tile_said.set_text("Arrived: " + std::to_string(core::tile::codepoints(req.text)) +
-                             " character(s).");
-        if (auto lg = log::get(log::Area::Shell))
-            lg->info("tile: took {} char(s)", core::tile::codepoints(req.text));
-    }
-    present();
+        "Ideas: <b>" + std::to_string(m_map.idea_count()) + "</b>   Threads: <b>" +
+        std::to_string(m_map.thread_count()) + "</b>\n"
+        "Recent maps: <b>" + std::to_string(m_recents.size()) + "</b>\n\n"
+        "Later: the map's stats (cores, deepest shell, orphans).");
 }
 
 }  // namespace noodle

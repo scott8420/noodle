@@ -107,6 +107,21 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
     // Deliberately small -- a seed proves the SHAPE, not a product's key set. It
     // carries one doc-only row so that half of the paradigm is exercised too.
     static const std::vector<ShortcutSpec> kReg = {
+        // ── Canvas (s003) ─────────────────────────────────────────────────────
+        // Doc-only: the canvas hears these itself (CanvasView_input.cpp), only
+        // while it has the keyboard -- a text box keeps its own Tab and Delete.
+        {"Canvas", "", {}, "Double-click", "New idea there (inside a container, if on one); on an idea: edit it"},
+        {"Canvas", "", {}, "Tab", "New idea off the selection (kind guessed)"},
+        {"Canvas", "", {}, "N", "New free-standing idea"},
+        {"Canvas", "", {}, "Enter  /  F2", "Edit the selected idea (title, kind, notes)"},
+        {"Canvas", "", {}, "Delete", "Delete the selection (ideas or a thread)"},
+        {"Canvas", "", {}, "L", "Thread the two selected ideas"},
+        {"Canvas", "", {}, "+  /  -", "Selected thread: heavier / lighter; else zoom"},
+        {"Canvas", "", {}, "Arrows  (Shift: further)", "Nudge the selection"},
+        {"Canvas", "", {}, "Ctrl+A", "Select every idea"},
+        {"Canvas", "", {}, "Home  /  Ctrl+0", "Fit the map  /  zoom 1:1"},
+        {"Canvas", "", {}, "Esc", "Cancel a drag, else clear the selection"},
+
         // ── Diagnostics ───────────────────────────────────────────────────────
         {"Diagnostics", "win.dump-registry", {"<Ctrl>d"}, "",
          "Dump the widget registry to the log"},
@@ -123,8 +138,13 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Edit", "", {}, "Ctrl+Z", "Undo -- anywhere but a text box (which keeps its own)"},
         {"Edit", "", {}, "Ctrl+Shift+Z  /  Ctrl+Y", "Redo"},
 
+        // ── File (s003) ───────────────────────────────────────────────────────
+        {"File", "win.new",     {"<Ctrl>n"},        "", "New map"},
+        {"File", "win.open",    {"<Ctrl>o"},        "", "Open a .noodle map"},
+        {"File", "win.save",    {"<Ctrl>s"},        "", "Save"},
+        {"File", "win.save-as", {"<Ctrl><Shift>s"}, "", "Save as a new .noodle map"},
+
         // ── General ───────────────────────────────────────────────────────────
-        {"General", "win.pick-folder",   {"<Ctrl>o"}, "", "Pick a folder"},
         {"General", "win.shortcuts",     {"<Ctrl>question", "<Ctrl>slash"}, "",
          "Keyboard shortcuts (this window)"},
         {"General", "win.about",         {"F1"}, "", "About Noodle"},
@@ -132,7 +152,12 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
 
         // ── Mouse ─────────────────────────────────────────────────────────────
         // Doc-only: a gesture is not a GAction, but the reader still needs it.
-        {"Mouse", "", {}, "Click a recent", "Open that folder"},
+        {"Mouse", "", {}, "Drag an idea", "Move it (and the selection); drop on a container to put it inside"},
+        {"Mouse", "", {}, "Shift+drag idea to idea", "Draw a thread between them"},
+        {"Mouse", "", {}, "Drag on empty", "Select with a rubber band (Shift / Ctrl+click: add)"},
+        {"Mouse", "", {}, "Right / middle drag, scroll", "Pan"},
+        {"Mouse", "", {}, "Ctrl+scroll, pinch", "Zoom"},
+        {"Mouse", "", {}, "Rest on an idea", "Its hint card: notes, threads, container"},
 
     };
     return kReg;

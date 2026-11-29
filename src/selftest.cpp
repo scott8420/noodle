@@ -17,15 +17,18 @@
 #include "core/Stones.hpp"
 #include "core/Undo.hpp"
 #include "core/TextMap.hpp"
-#include "core/TileText.hpp"
 
 #include <algorithm>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <string>
 #include <vector>
 
 namespace core = noodle::core;
+
+// src/selftest_model.cpp -- M1, the model.
+void model_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
 
 namespace {
 int g_pass = 0, g_fail = 0;
@@ -78,7 +81,7 @@ void roundtrip(const std::vector<core::FlatLine>& flat,
 }  // namespace
 
 int main() {
-    std::cout << "noodle_selftest -- recents pump + textmap mapping\n";
+    std::cout << "noodle_selftest -- core stones + the model (M1)\n";
 
     // ── Undo -- the one door, two pictures, gestures, merging (s046) ──────────
     {
@@ -422,38 +425,8 @@ int main() {
     }
 
 
-    // ── The quick-settings-tile stone: the app side of what the tile sends ──
-    // The SAME cases tools/test_extension_lib.mjs runs against lib.js, so the
-    // shell's cleaning and the app's can't drift apart unnoticed.
-    {
-        namespace tile = core::tile;
-        using W = tile::Where;
-        check("tile: CRLF -> LF, trailing blanks off, ends trimmed",
-              tile::cleaned("  One.  \r\nTwo. \t\r\n") == "One.\nTwo.");
-        check("tile: blank runs squeezed to one blank line",
-              tile::cleaned("A.\n\n\n\nB.") == "A.\n\nB.");
-        check("tile: blanks inside a line are kept",
-              tile::cleaned("a  b\tc") == "a  b\tc");
-        check("tile: lone CR is a line break",
-              tile::cleaned("a\rb") == "a\nb");
-        {
-            auto r = tile::request("   ", W::Line);
-            check("tile: empty line -> nothing, no error", r.text.empty() && r.error.empty());
-        }
-        check("tile: empty clipboard / selection -> its own error",
-              tile::request("", W::Clipboard).error == "The clipboard has no text." &&
-              tile::request("\n", W::Selection).error == "Nothing is selected.");
-        check("tile: text -> cleaned text",
-              tile::request(" The ball was thrown by Sam. ").text == "The ball was thrown by Sam.");
-        {
-            auto over = tile::request(std::string(tile::kMaxChars + 1, 'x'));
-            check("tile: too long -> error, nothing taken", over.text.empty() && !over.error.empty());
-            check("tile: exactly the cap is fine",
-                  tile::request(std::string(tile::kMaxChars, 'x')).text.size() == tile::kMaxChars);
-        }
-        check("tile: the cap counts characters, not bytes",
-              tile::codepoints("\xc3\xa9t\xc3\xa9") == 3);   // "été"
-    }
+    // ── M1: the model (src/selftest_model.cpp) ──────────────────────────────
+    model_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
 
     std::cout << "-----------------------------------------------\n";
     std::cout << g_pass << " pass / " << g_fail << " fail\n";

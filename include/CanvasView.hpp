@@ -1,0 +1,150 @@
+#pragma once
+// CanvasView -- the freeform 2D view (M2, s003): a Gtk::DrawingArea drawing
+// the map with Cairo + Pango on dark, and turning gestures into model::verbs.
+//
+// Split class (RULES: "One class, many .cpp files"); this header is the index.
+//   CanvasView.cpp        -- lifecycle, camera <-> screen, the scene, selection,
+//                            the verbs the Shell and the input call
+//   CanvasView_draw.cpp   -- on_draw: background, frames, threads, blocks,
+//                            rubber band, the hover hint card
+//   CanvasView_input.cpp  -- gestures, keys, scroll / pinch, the edit popover
+//
+// The rules it keeps:
+//   * Every edit is ONE call into model::verbs (the journal's one door). A move
+//     is drag_begin .. drag_to .. drag_end pins in view "canvas" -- one step,
+//     Escape cancels; a drop into a container is move_into INSIDE that gesture,
+//     so it undoes with the move.
+//   * Selection, hover, pan and zoom are not steps (R9.1). Pan / zoom live in
+//     the map's "canvas" Camera (target = world point at the centre,
+//     distance = 10 / zoom), saved with the map, never undone.
+//   * Geometry (where things are, frames, hits, drops) is model::canvas --
+//     GTK-free and selftested. This class measures text and paints.
+#include "model/CanvasGeom.hpp"
+#include "model/Map.hpp"
+
+#include <gtkmm/drawingarea.h>
+#include <gtkmm/dropdown.h>
+#include <gtkmm/entry.h>
+#include <gtkmm/popover.h>
+#include <gtkmm/textview.h>
+#include <pangomm/layout.h>
+#include <sigc++/signal.h>
+
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace Gtk { class GestureDrag; class EventControllerScroll; }
+
+namespace noodle {
+
+class CanvasView : public Gtk::DrawingArea {
+public:
+    CanvasView(model::Map& map, model::MapJournal& journal);
+    ~CanvasView() override;
+
+    // ── the Shell's side ────────────────────────────────────────────────────
+    void map_changed();                                  // category: lifecycle: a write happened -> redraw
+    void map_replaced();                                 // category: lifecycle: New / Open -> forget selection, hover, drag
+    std::vector<std::string> selection_keys() const;     // category: selection: for the journal ("i:<uuid>", "t:<uuid>")
+    void apply_keys(const std::vector<std::string>& k);  // category: selection: what undo / redo hand back
+    bool has_selection() const { return !m_sel.empty() || !m_sel_thread.empty(); }
+    sigc::signal<void()>& signal_selection_changed() { return m_sel_changed; }
+
+    // Verbs the menu and the keys share.
+    void add_free();                                     // category: verbs: a new idea at the centre (a Core)
+    void add_linked();                                   // category: verbs: a new idea off the selection (Tab)
+    void link_selected();                                // category: verbs: thread the two selected ideas (L)
+    void delete_selection();                             // category: verbs: Delete / BackSpace
+    void edit_selection();                               // category: verbs: Enter / F2 / double-click -> popover
+    void fit();                                          // category: camera: everything in view (Home)
+    void reset_zoom();                                   // category: camera: 1:1 (Ctrl+0)
+
+private:
+    // ── CanvasView.cpp ──────────────────────────────────────────────────────
+    const model::canvas::Scene& scene();                 // category: scene: arranged on demand, cached until a write
+    model::canvas::Size measure(const model::Idea& i);   // category: scene: text -> block size (cached)
+    Glib::RefPtr<Pango::Layout> title_layout(const model::Idea& i);   // category: scene: the block's text
+    double zoom() const;                                 // category: camera
+    void to_screen(double wx, double wy, double& sx, double& sy) const;   // category: camera
+    void to_world(double sx, double sy, double& wx, double& wy) const;    // category: camera
+    void pan_by(double dx_screen, double dy_screen);     // category: camera
+    void zoom_at(double factor, double sx, double sy);   // category: camera: keep the point under the pointer
+    std::string hit_thread(double wx, double wy) const;  // category: scene: the thread near a world point
+    void select(std::vector<model::Uuid> ids);           // category: selection
+    void select_thread(const model::Uuid& id);           // category: selection
+    void prune_selection();                              // category: selection: drop what no longer exists
+    void add_at(double wx, double wy, const model::Uuid& container);   // category: verbs: double-click on empty
+
+    // ── CanvasView_draw.cpp ─────────────────────────────────────────────────
+    void on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h);       // category: draw
+    void draw_background(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h);
+    void draw_frame(const Cairo::RefPtr<Cairo::Context>& cr, const model::Idea& c);
+    void draw_thread(const Cairo::RefPtr<Cairo::Context>& cr, const model::Thread& t);
+    void draw_block(const Cairo::RefPtr<Cairo::Context>& cr, const model::Idea& i);
+    void draw_hint(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h);     // category: draw: the hint card (R1.5)
+    void draw_empty(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h);
+
+    // ── CanvasView_input.cpp ────────────────────────────────────────────────
+    void build_input();                                  // category: input: controllers
+    void build_editor();                                 // category: input: the edit popover
+    void on_press(int n, double x, double y);            // category: input: double-click
+    void on_drag_begin(double x, double y);              // category: input: left drag
+    void on_drag_update(double dx, double dy);
+    void on_drag_end(double dx, double dy);
+    void on_pan_begin(double x, double y);               // category: input: middle / right drag
+    void on_pan_update(double dx, double dy);
+    void on_motion(double x, double y);                  // category: input: hover + hint timer
+    void on_leave();
+    bool on_scroll(double dx, double dy);
+    bool on_key(guint keyval, guint code, Gdk::ModifierType state);
+    void nudge(double dx, double dy);                    // category: input: arrows -- one step per press
+    void cancel_drag();                                  // category: input: Escape mid-drag
+    void open_editor(const model::Uuid& id);             // category: input: popover over the idea
+    void close_editor();                                 // category: input: apply what was typed
+
+    model::Map&        m_map;
+    model::MapJournal& m_journal;
+
+    // Scene cache. Invalidated by every map write (map_changed) and by a drag.
+    std::optional<model::canvas::Scene> m_scene;
+    std::map<std::string, model::canvas::Size> m_sizes;   // "<shape>|<kind>|<title>" -> size
+
+    // Selection (not undoable): ideas, or one thread.
+    std::vector<model::Uuid> m_sel;
+    model::Uuid              m_sel_thread;
+    sigc::signal<void()>     m_sel_changed;
+
+    // Hover + the hint card.
+    model::Uuid      m_hover, m_hover_thread;
+    model::Uuid      m_hint;                 // the idea the card is about ("" = no card)
+    double           m_px = 0, m_py = 0;     // pointer, screen
+    sigc::connection m_hint_timer;
+
+    // The left-button gesture in flight.
+    enum class Drag { None, Pending, Move, Band, Link };
+    Drag                       m_drag = Drag::None;
+    double                     m_x0 = 0, m_y0 = 0;         // press, screen
+    model::Uuid                m_press_on;                 // what the press hit
+    bool                       m_press_toggle = false;     // Ctrl / Shift press
+    bool                       m_link_ok = false;          // Shift press: a drag draws a thread
+    std::vector<model::Uuid>   m_moving;                   // ideas the drag moves
+    std::map<model::Uuid, model::Vec3> m_start;            // their positions at press
+    model::Uuid                m_drop;                     // the frame a drop would land in
+    double                     m_pan_tx = 0, m_pan_ty = 0; // camera target at pan start
+    Glib::RefPtr<Gtk::GestureDrag> m_drag_gesture;
+    Glib::RefPtr<Gtk::EventControllerScroll> m_scroll_ctl;
+    double                     m_pinch = 1;                // pinch scale seen so far
+
+    // The edit popover.
+    Gtk::Popover  m_editor;
+    Gtk::Entry    m_ed_title;
+    Gtk::DropDown m_ed_kind;
+    Gtk::TextView m_ed_notes;
+    model::Uuid   m_ed_id;
+    bool          m_ed_filling = false;
+};
+
+}  // namespace noodle

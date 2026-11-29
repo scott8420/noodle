@@ -104,8 +104,20 @@ public:
     bool run(const std::string& label, const std::vector<Id>& ids, Op&& op,
              const std::string& merge_key = {}, Clock::time_point now = Clock::now()) {
         // Inside a gesture, undo or redo: just write. The gesture's commit (or
-        // the step being applied) is the step.
-        if (m_depth > 0) { call(op, ids); return false; }
+        // the step being applied) is the step. Inside a GESTURE, the records
+        // this run names join the gesture's step first (s003: a drag that ends
+        // with a drop into a container writes the ideas' container fields too
+        // -- records begin() never listed -- and they must undo with the drag).
+        if (m_depth > 0) {
+            if (m_gesture)
+                for (const auto& id : ids)
+                    if (!has(m_open, id)) m_open.entries.push_back({id, m_store.get(id), std::nullopt});
+            const std::vector<Id> made = call(op, ids);
+            if (m_gesture)
+                for (const auto& id : made)
+                    if (!has(m_open, id)) m_open.entries.push_back({id, std::nullopt, std::nullopt});
+            return false;
+        }
 
         Step st;
         st.label     = label;
