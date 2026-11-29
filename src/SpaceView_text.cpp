@@ -151,6 +151,56 @@ void SpaceView::drop_faces() {
             if (f.tex) glDeleteTextures(1, &f.tex);
         cache->clear();
     }
+    if (m_hint_face.tex) glDeleteTextures(1, &m_hint_face.tex);
+    m_hint_face = {};
+}
+
+// M6: the hint card (R1.5), the canvas's own (paint::hint_card), painted at
+// the screen's scale into a texture and drawn on top of the scene in screen
+// space (SpaceView_render.cpp draw_hint). Redone when what it says changes.
+const SpaceView::Face* SpaceView::hint_face(const model::Idea& i) {
+    const Glib::ustring markup = paint::hint_markup(m_map, i, "F2 to edit");
+    const int sf = std::max(1, get_scale_factor());
+    const std::string key = std::string(markup) + "|" + std::to_string(sf);
+    Face& f = m_hint_face;
+    if (f.tex && f.key == key) return &f;
+
+    auto lay = create_pango_layout("");
+    lay->set_markup(markup);
+    paint::style_hint(lay);
+    int lw = 0, lh = 0;
+    lay->get_pixel_size(lw, lh);
+    const double cw = lw + 2 * paint::kHintPad, ch = lh + 2 * paint::kHintPad;
+    const double tw = cw + 2 * kHintMargin, th = ch + 2 * kHintMargin;
+    const int pw = std::max(1, int(std::ceil(tw * sf))), ph = std::max(1, int(std::ceil(th * sf)));
+    auto surf = Cairo::ImageSurface::create(Cairo::Surface::Format::ARGB32, pw, ph);
+    {
+        auto cr = Cairo::Context::create(surf);
+        cr->scale(sf, sf);
+        paint::hint_card(cr, {kHintMargin, kHintMargin, cw, ch}, i, lay);
+    }
+    surf->flush();
+    std::vector<unsigned char> px(std::size_t(pw) * ph * 4);
+    const unsigned char* src = surf->get_data();
+    const int stride = surf->get_stride();
+    for (int y = 0; y < ph; ++y)
+        for (int x = 0; x < pw; ++x) {
+            const unsigned char* sp = src + y * stride + x * 4;
+            unsigned char* d = px.data() + (std::size_t(y) * pw + x) * 4;
+            d[0] = sp[2]; d[1] = sp[1]; d[2] = sp[0]; d[3] = sp[3];
+        }
+    if (!f.tex) glGenTextures(1, &f.tex);
+    glBindTexture(GL_TEXTURE_2D, f.tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, pw, ph, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    f.key = key;
+    f.w = tw;
+    f.h = th;
+    return &f;
 }
 
 }  // namespace noodle

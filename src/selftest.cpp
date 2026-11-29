@@ -36,6 +36,8 @@ void example_selftest(const std::function<void(const std::string&, bool, const s
 bool write_hsv_example(const std::string& dir);
 // src/selftest_space.cpp -- M4, the Space view's geometry.
 void space_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
+// src/selftest_wow.cpp -- M6, the wow pass's numbers.
+void wow_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
 
 namespace {
 int g_pass = 0, g_fail = 0;
@@ -449,6 +451,9 @@ int main(int argc, char** argv) {
 
     // ── M4: the Space view's geometry (src/selftest_space.cpp) ──────────────
     space_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
+
+    // ── M6: the wow pass (src/selftest_wow.cpp) ─────────────────────────────
+    wow_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
 
     std::cout << "-----------------------------------------------\n";
     std::cout << g_pass << " pass / " << g_fail << " fail\n";

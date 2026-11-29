@@ -1,5 +1,7 @@
 #include "BlockPaint.hpp"
 
+#include <glibmm/markup.h>
+
 #include <algorithm>
 #include <cmath>
 
@@ -147,6 +149,56 @@ void block(const Cairo::RefPtr<Cairo::Context>& cr, const model::Idea& i, const 
     // The layout is a centred column lay->get_width() wide (wider than the
     // text): centre the COLUMN on the block, not the text.
     cr->move_to(b.cx() - lay->get_width() / PANGO_SCALE / 2.0, b.cy() - lh / 2.0);
+    lay->show_in_cairo_context(cr);
+}
+
+// ── s008: the hint card, one look for both views ────────────────────────────
+
+Glib::ustring hint_markup(const model::Map& m, const model::Idea& i, const char* edit_hint) {
+    std::string kind = std::string(model::kind_name(i.kind)) + (i.kind_auto ? " (guessed)" : "");
+    Glib::ustring body = "<b>" + Glib::Markup::escape_text(i.title.empty() ? "Untitled" : i.title) + "</b>\n" +
+                         "<span size='small' alpha='70%'>" + Glib::Markup::escape_text(kind);
+    if (const auto* c = m.idea(i.container))
+        body += " · in “" + Glib::Markup::escape_text(c->title) + "”";
+    if (i.kind == model::Kind::Container)
+        body += " · " + std::to_string(m.members(i.id).size()) + " inside";
+    body += "</span>";
+    if (!i.notes.empty()) body += "\n\n" + Glib::Markup::escape_text(i.notes);
+    std::string names;
+    int n = 0;
+    for (const auto& nb : m.neighbours(i.id)) {
+        const auto* o = m.idea(nb);
+        if (!o) continue;
+        if (n++ == 6) { names += ", …"; break; }
+        names += (names.empty() ? "" : ", ") + (o->title.empty() ? std::string("Untitled") : o->title);
+    }
+    if (!names.empty())
+        body += "\n\n<span size='small' alpha='70%'>Threads:</span> " + Glib::Markup::escape_text(names);
+    if (i.notes.empty() && names.empty() && i.kind != model::Kind::Container && edit_hint)
+        body += "\n\n<span size='small' alpha='55%'>" + Glib::Markup::escape_text(edit_hint) + "</span>";
+    return body;
+}
+
+void style_hint(const Glib::RefPtr<Pango::Layout>& lay) {
+    lay->set_width(240 * PANGO_SCALE);
+    lay->set_wrap(Pango::WrapMode::WORD_CHAR);
+    lay->set_height(-14);
+    lay->set_ellipsize(Pango::EllipsizeMode::END);
+}
+
+void hint_card(const Cairo::RefPtr<Cairo::Context>& cr, const cv::Rect& card, const model::Idea& i,
+               const Glib::RefPtr<Pango::Layout>& lay) {
+    rounded(cr, {card.x + 2, card.y + 4, card.w, card.h}, 10);   // shadow
+    cr->set_source_rgba(0, 0, 0, 0.35);
+    cr->fill();
+    rounded(cr, card, 10);
+    cr->set_source_rgba(0.14, 0.15, 0.18, 0.97);
+    cr->fill_preserve();
+    set(cr, kind_colour(i), 0.55);
+    cr->set_line_width(1);
+    cr->stroke();
+    set(cr, kText);
+    cr->move_to(card.x + kHintPad, card.y + kHintPad);
     lay->show_in_cairo_context(cr);
 }
 

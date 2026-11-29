@@ -172,6 +172,10 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Space", "", {}, "Arrows  (Shift: further)", "Orbit"},
         {"Space", "", {}, "S  /  R", "Sphere  /  Rings"},
         {"Space", "", {}, "Delete", "Delete the selection"},
+        {"Space", "", {}, "Tab", "New idea off the selection -- it blooms out of it (s008)"},
+        {"Space", "", {}, "N", "New idea (inside the container you are in)"},
+        {"Space", "", {}, "F2", "Edit the selected idea (title, kind, notes)"},
+        {"Space", "", {}, "Tidy (View menu, toolbar)", "Everything settles into orbit"},
         {"Space", "", {}, "Esc", "Clear the selection"},
 
         // ── Tools (s005) ──────────────────────────────────────────────────────

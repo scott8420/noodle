@@ -97,4 +97,10 @@ inline Vec3 on_curve(const Vec3& a, const Vec3& c, const Vec3& b, double t) {
 // The ideas whose box lies wholly inside `r` (rubber-band selection).
 std::vector<Uuid> inside(const Scene& s, const Map& m, const Rect& r);
 
+// s008: where the hint card (R1.5) goes, in screen px, for an idea whose box
+// on screen is `block`: to its right, 14 px off, top-aligned; no room on the
+// right -> its left; then kept 8 px inside a `vw` x `vh` viewport. Both views
+// (Canvas and Space) place their card with this.
+Rect card_spot(const Rect& block, double cw, double ch, double vw, double vh);
+
 }  // namespace noodle::model::canvas

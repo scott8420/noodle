@@ -6,6 +6,7 @@
 #include <gtkmm/eventcontrollerscroll.h>
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/gesturedrag.h>
+#include <glibmm/main.h>
 
 #include <cmath>
 
@@ -23,6 +24,9 @@
 //                        S / R Sphere / Rings, Esc clear the selection (none
 //                        selected: up a level), Backspace up a level,
 //                        Delete delete the selection (one step)
+//   M6 (s008)            Tab a new idea off the selection, N a new idea (in
+//                        the container you are in), F2 edit the selected idea
+//                        -- the canvas's editor; rest on an idea: its hint card
 // Only Delete is a step; the rest is looking and travelling. Inside a
 // container only what is inside it can be picked, and a member too small on
 // screen to be shown (LOD) is picked as its container.
@@ -52,7 +56,10 @@ void SpaceView::build_input() {
 
     auto motion = Gtk::EventControllerMotion::create();
     motion->signal_motion().connect(sigc::mem_fun(*this, &SpaceView::on_motion));
-    motion->signal_leave().connect([this] { if (!m_hover.empty()) { m_hover.clear(); queue_render(); } });
+    motion->signal_leave().connect([this] {
+        m_hint_timer.disconnect();
+        if (!m_hover.empty() || !m_hint.empty()) { m_hover.clear(); m_hint.clear(); queue_render(); }
+    });
     add_controller(motion);
 
     auto scroll = Gtk::EventControllerScroll::create();
@@ -67,6 +74,8 @@ void SpaceView::build_input() {
 
 void SpaceView::on_drag_begin(double x, double y) {
     grab_focus();
+    m_hint.clear();
+    m_hint_timer.disconnect();
     const guint button = m_drag_gesture->get_current_button();
     m_drag = button == GDK_BUTTON_PRIMARY ? Drag::Orbit : Drag::Pan;
     m_moved = false;
@@ -126,11 +135,20 @@ void SpaceView::on_motion(double x, double y) {
     if (hit == m_hover) return;
     m_hover = hit;
     set_cursor(hit.empty() ? "default" : "pointer");
+    // M6: the hint card after the pointer rests (R1.5), as on the canvas.
+    m_hint.clear();
+    m_hint_timer.disconnect();
+    if (!hit.empty())
+        m_hint_timer = Glib::signal_timeout().connect([this, hit] {
+            if (m_hover == hit && m_drag == Drag::None && !m_editor.editing()) { m_hint = hit; queue_render(); }
+            return false;
+        }, 450);
     queue_render();
 }
 
 bool SpaceView::on_scroll(double, double dy) {
     const double f = std::pow(1.12, dy);
+    m_hint.clear();
     // M5 (R3.5): inside a container, scrolling well out of it climbs a level.
     if (!m_scope.empty() && dy > 0 && !m_tween && sp::leaves(cam().distance * f, fitted().distance)) {
         leave();
@@ -166,6 +184,9 @@ bool SpaceView::on_key(guint keyval, guint, Gdk::ModifierType state) {
             if (m_scope.empty()) return false;
             leave();
             return true;
+        case GDK_KEY_Tab: case GDK_KEY_KP_Tab: add_linked(); return true;   // M6
+        case GDK_KEY_n: case GDK_KEY_N:  add_free(); return true;
+        case GDK_KEY_F2:                 edit_selection(); return true;
         case GDK_KEY_Delete: case GDK_KEY_KP_Delete:
             if (m_sel.empty()) return false;
             delete_selection();

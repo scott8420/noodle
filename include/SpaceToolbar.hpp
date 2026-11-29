@@ -5,6 +5,7 @@
 //   layout  Sphere (S) . Rings (R)                     -- one radio group
 //   view    Bring to centre (Enter) . Zoom in (+) . Zoom out (-) . Fit (Home)
 //   scope   Up a level (Backspace) -- M5, only while inside a container
+//   edit    New idea (Tab) . Edit (F2) . Tidy (settle into orbit) -- M6
 //
 // No tools: in M4 the left button always orbits (the canvas's Pan tool, in
 // 3D) and a click always selects -- there is nothing to move or draw yet.

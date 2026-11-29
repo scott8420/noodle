@@ -192,64 +192,23 @@ void CanvasView::draw_block(const Cairo::RefPtr<Cairo::Context>& cr, const model
 // R1.5: the hint card -- more about the idea under the pointer: kind, notes,
 // its threads, its container. Screen space, beside the block, kept on screen.
 void CanvasView::draw_hint(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
-    if (m_hint.empty() || m_drag != Drag::None || m_editor.get_visible()) return;
+    if (m_hint.empty() || m_drag != Drag::None || m_editor.editing()) return;
     const auto* i = m_map.idea(m_hint);
     if (!i || !m_scene || !m_scene->box.contains(i->id)) return;
 
-    std::string kind = std::string(model::kind_name(i->kind)) + (i->kind_auto ? " (guessed)" : "");
-    Glib::ustring body = "<b>" + Glib::Markup::escape_text(i->title.empty() ? "Untitled" : i->title) + "</b>\n" +
-                         "<span size='small' alpha='70%'>" + Glib::Markup::escape_text(kind);
-    if (const auto* c = m_map.idea(i->container))
-        body += " · in “" + Glib::Markup::escape_text(c->title) + "”";
-    if (i->kind == model::Kind::Container)
-        body += " · " + std::to_string(m_map.members(i->id).size()) + " inside";
-    body += "</span>";
-    if (!i->notes.empty()) body += "\n\n" + Glib::Markup::escape_text(i->notes);
-    std::string names;
-    int n = 0;
-    for (const auto& nb : m_map.neighbours(i->id)) {
-        const auto* o = m_map.idea(nb);
-        if (!o) continue;
-        if (n++ == 6) { names += ", …"; break; }
-        names += (names.empty() ? "" : ", ") + (o->title.empty() ? std::string("Untitled") : o->title);
-    }
-    if (!names.empty())
-        body += "\n\n<span size='small' alpha='70%'>Threads:</span> " + Glib::Markup::escape_text(names);
-    if (i->notes.empty() && names.empty() && i->kind != model::Kind::Container)
-        body += "\n\n<span size='small' alpha='55%'>Double-click to edit</span>";
-
+    // s008: the words and the card are paint::'s, shared with the Space view.
     auto lay = create_pango_layout("");
-    lay->set_markup(body);
-    lay->set_width(240 * PANGO_SCALE);
-    lay->set_wrap(Pango::WrapMode::WORD_CHAR);
-    lay->set_height(-14);
-    lay->set_ellipsize(Pango::EllipsizeMode::END);
+    lay->set_markup(hint_markup(m_map, *i, "Double-click to edit"));
+    style_hint(lay);
     int lw, lh;
     lay->get_pixel_size(lw, lh);
-    const double pad = 12, cw = lw + 2 * pad, ch = lh + 2 * pad;
+    const double cw = lw + 2 * kHintPad, ch = lh + 2 * kHintPad;
 
     const cv::Rect& b = m_scene->box.at(i->id);
-    double x1, y0, x0, y1;
-    to_screen(b.x + b.w, b.y, x1, y0);
-    to_screen(b.x, b.y + b.h, x0, y1);
-    double x = x1 + 14, y = y0;
-    if (x + cw > w - 8) x = x0 - 14 - cw;   // no room on the right: the left
-    x = std::clamp(x, 8.0, std::max(8.0, w - cw - 8));
-    y = std::clamp(y, 8.0, std::max(8.0, h - ch - 8));
-
-    const cv::Rect card{x, y, cw, ch};
-    rounded(cr, {x + 2, y + 4, cw, ch}, 10);          // shadow
-    cr->set_source_rgba(0, 0, 0, 0.35);
-    cr->fill();
-    rounded(cr, card, 10);
-    cr->set_source_rgba(0.14, 0.15, 0.18, 0.97);
-    cr->fill_preserve();
-    set(cr, kind_colour(*i), 0.55);
-    cr->set_line_width(1);
-    cr->stroke();
-    set(cr, kText);
-    cr->move_to(x + pad, y + pad);
-    lay->show_in_cairo_context(cr);
+    double x0, y0, x1, y1;
+    to_screen(b.x, b.y, x0, y0);
+    to_screen(b.x + b.w, b.y + b.h, x1, y1);
+    hint_card(cr, cv::card_spot({x0, y0, x1 - x0, y1 - y0}, cw, ch, w, h), *i, lay);
 }
 
 }  // namespace noodle

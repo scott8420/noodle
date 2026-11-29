@@ -148,8 +148,9 @@ void Shell::on_open_example() {  // handler
     confirm_discard([this] { open_example(); });
 }
 
-void Shell::on_tidy() {  // handler: forget the canvas's hand positions (one step), settle into the layout
-    m_canvas.tidy();
+void Shell::on_tidy() {  // handler: canvas -- forget the hand positions (one step), settle; Space -- settle into orbit (s008, not a step)
+    if (m_in_space) m_space.tidy();
+    else m_canvas.tidy();
 }
 
 bool Shell::on_close_request() {  // handler: the window's X / Ctrl+Q

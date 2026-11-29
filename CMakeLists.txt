@@ -65,6 +65,7 @@ add_library(noodle_model STATIC
     src/model/Examples.cpp
     # s006 (M4): the Space view's geometry (positions, ribbons, camera, picking)
     src/model/SpaceGeom.cpp
+    src/model/SpaceWow.cpp
 )
 target_include_directories(noodle_model PUBLIC include)
 target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -78,6 +79,7 @@ add_executable(noodle_selftest
     src/selftest_layout.cpp
     src/selftest_example.cpp
     src/selftest_space.cpp
+    src/selftest_wow.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
@@ -132,6 +134,7 @@ add_executable(noodle
     src/CanvasView_input.cpp
     # s005: the vertical tool strip on the canvas
     src/CanvasToolbar.cpp
+    src/IdeaEditor.cpp
     # s006: how a block looks, shared by the canvas and the space's billboards
     src/BlockPaint.cpp
     # s006 (M4): the 3D view -- a split class (index: include/SpaceView.hpp)

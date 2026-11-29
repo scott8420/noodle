@@ -91,83 +91,12 @@ void CanvasView::build_input() {
 
 // ── the edit popover ────────────────────────────────────────────────────────
 
-void CanvasView::build_editor() {
-    m_editor.set_name("canvas.editor");
-    m_editor.set_parent(*this);
-    m_editor.set_autohide(true);
-    m_editor.set_position(Gtk::PositionType::BOTTOM);
-
-    auto box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, 6);
-    box->set_margin(6);
-    m_ed_title.set_name("canvas.editor.title");
-    m_ed_title.set_width_chars(28);
-    m_ed_title.set_placeholder_text("Title");
-    m_ed_title.signal_activate().connect([this] { m_editor.popdown(); });
-    box->append(m_ed_title);
-
-    auto row = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 6);
-    auto kl = Gtk::make_managed<Gtk::Label>("Kind");
-    kl->add_css_class("dim-label");
-    std::vector<Glib::ustring> kinds;
-    for (auto k : model::kAllKinds) kinds.emplace_back(std::string(model::kind_name(k)));
-    m_ed_kind.set_name("canvas.editor.kind");
-    m_ed_kind.set_model(Gtk::StringList::create(kinds));
-    m_ed_kind.set_hexpand(true);
-    m_ed_kind.property_selected().signal_changed().connect([this] {
-        if (m_ed_filling || m_ed_id.empty()) return;
-        const auto n = m_ed_kind.get_selected();
-        if (n >= model::kAllKinds.size()) return;
-        // Refused (a container that still has members): put the dropdown back.
-        if (!model::verbs::set_kind(m_journal, m_map, m_ed_id, model::kAllKinds[n])) {
-            m_ed_filling = true;
-            if (const auto* i = m_map.idea(m_ed_id))
-                for (std::size_t k = 0; k < model::kAllKinds.size(); ++k)
-                    if (model::kAllKinds[k] == i->kind) m_ed_kind.set_selected(static_cast<guint>(k));
-            m_ed_filling = false;
-        }
-    });
-    row->append(*kl);
-    row->append(m_ed_kind);
-    box->append(*row);
-
-    auto scroll = Gtk::make_managed<Gtk::ScrolledWindow>();
-    scroll->set_policy(Gtk::PolicyType::NEVER, Gtk::PolicyType::AUTOMATIC);
-    scroll->set_min_content_height(90);
-    scroll->set_max_content_height(220);
-    scroll->set_propagate_natural_height(true);
-    m_ed_notes.set_name("canvas.editor.notes");
-    m_ed_notes.set_wrap_mode(Gtk::WrapMode::WORD_CHAR);
-    m_ed_notes.set_left_margin(6);
-    m_ed_notes.set_right_margin(6);
-    m_ed_notes.set_top_margin(4);
-    m_ed_notes.set_bottom_margin(4);
-    scroll->set_child(m_ed_notes);
-    box->append(*scroll);
-
-    auto tip = Gtk::make_managed<Gtk::Label>("Notes show in the hint card.  Enter or click away to finish.");
-    tip->add_css_class("dim-label");
-    tip->set_xalign(0);
-    tip->set_wrap(true);
-    tip->set_max_width_chars(36);
-    box->append(*tip);
-    m_editor.set_child(*box);
-    m_editor.signal_closed().connect(sigc::mem_fun(*this, &CanvasView::close_editor));
-}
-
 void CanvasView::open_editor(const Uuid& id) {
     const auto* i = m_map.idea(id);
     if (!i) return;
-    if (!m_ed_id.empty() && m_ed_id != id) close_editor();
     m_hint.clear();
     m_hint_timer.disconnect();
-    m_ed_id = id;
-    m_ed_filling = true;
-    m_ed_title.set_text(i->title);
-    m_ed_notes.get_buffer()->set_text(i->notes);
-    for (std::size_t k = 0; k < model::kAllKinds.size(); ++k)
-        if (model::kAllKinds[k] == i->kind) m_ed_kind.set_selected(static_cast<guint>(k));
-    m_ed_filling = false;
-
+    Gdk::Rectangle r(get_width() / 2, get_height() / 2, 1, 1);
     const auto& s = scene();
     if (auto it = s.box.find(id); it != s.box.end()) {
         double x0, y0, x1, y1;
@@ -175,29 +104,10 @@ void CanvasView::open_editor(const Uuid& id) {
         to_screen(it->second.x + it->second.w, it->second.y + it->second.h, x1, y1);
         // A container's frame is big: point at its banner.
         if (i->kind == model::Kind::Container) y1 = std::min(y1, y0 + cv::kBanner * zoom());
-        Gdk::Rectangle r(static_cast<int>(x0), static_cast<int>(y0),
-                         std::max(1, static_cast<int>(x1 - x0)), std::max(1, static_cast<int>(y1 - y0)));
-        m_editor.set_pointing_to(r);
+        r = Gdk::Rectangle(static_cast<int>(x0), static_cast<int>(y0),
+                           std::max(1, static_cast<int>(x1 - x0)), std::max(1, static_cast<int>(y1 - y0)));
     }
-    m_editor.popup();
-    m_ed_title.grab_focus();
-    m_ed_title.select_region(0, -1);
-    queue_draw();
-}
-
-void CanvasView::close_editor() {   // the popover closed: what was typed becomes steps
-    const Uuid id = m_ed_id;
-    m_ed_id.clear();
-    if (id.empty()) return;
-    if (const auto* i = m_map.idea(id)) {
-        const std::string title = m_ed_title.get_text();
-        if (title != i->title) model::verbs::set_title(m_journal, m_map, id, title);
-    }
-    if (const auto* i = m_map.idea(id)) {
-        const std::string notes = m_ed_notes.get_buffer()->get_text();
-        if (notes != i->notes) model::verbs::set_notes(m_journal, m_map, id, notes);
-    }
-    grab_focus();
+    m_editor.open(id, r);   // s008: the shared IdeaEditor
     queue_draw();
 }
 

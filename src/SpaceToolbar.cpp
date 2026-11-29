@@ -48,6 +48,15 @@ SpaceToolbar::SpaceToolbar(SpaceView& space)
     add_button("space.toolbar.fit",      "zoom-fit-best-symbolic", "Fit the map, or the container you are in  (Home)", [this] { m_space.fit(); });
     m_up = add_button("space.toolbar.up", "go-up-symbolic", "Up a level, out of this container  (Backspace)", [this] { m_space.leave(); });
 
+    // s008 (M6): editing in Space, and the settle.
+    auto sep2 = Gtk::make_managed<Gtk::Separator>(Gtk::Orientation::HORIZONTAL);
+    sep2->set_margin_top(3);
+    sep2->set_margin_bottom(3);
+    append(*sep2);
+    add_button("space.toolbar.add",  "list-add-symbolic", "New idea off the selection -- it blooms out of it  (Tab; N: on its own)", [this] { m_space.add_linked(); });
+    add_button("space.toolbar.edit", "document-edit-symbolic", "Edit the selected idea  (F2)", [this] { m_space.edit_selection(); });
+    add_button("space.toolbar.tidy", "noodle-tidy-symbolic", "Tidy -- everything settles into orbit", [this] { m_space.tidy(); });
+
     m_space.signal_mode_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     m_space.signal_scope_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     sync();

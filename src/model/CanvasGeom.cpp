@@ -157,4 +157,12 @@ std::vector<Uuid> inside(const Scene& s, const Map& m, const Rect& r) {
     return out;
 }
 
+Rect card_spot(const Rect& block, double cw, double ch, double vw, double vh) {
+    double x = block.x + block.w + 14, y = block.y;
+    if (x + cw > vw - 8) x = block.x - 14 - cw;   // no room on the right: the left
+    x = std::clamp(x, 8.0, std::max(8.0, vw - cw - 8));
+    y = std::clamp(y, 8.0, std::max(8.0, vh - ch - 8));
+    return {x, y, cw, ch};
+}
+
 }  // namespace noodle::model::canvas

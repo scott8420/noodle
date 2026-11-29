@@ -19,14 +19,11 @@
 //     distance = 10 / zoom), saved with the map, never undone.
 //   * Geometry (where things are, frames, hits, drops) is model::canvas --
 //     GTK-free and selftested. This class measures text and paints.
+#include "IdeaEditor.hpp"
 #include "model/CanvasGeom.hpp"
 #include "model/Map.hpp"
 
 #include <gtkmm/drawingarea.h>
-#include <gtkmm/dropdown.h>
-#include <gtkmm/entry.h>
-#include <gtkmm/popover.h>
-#include <gtkmm/textview.h>
 #include <pangomm/layout.h>
 #include <sigc++/signal.h>
 
@@ -119,7 +116,6 @@ private:
 
     // ── CanvasView_input.cpp ────────────────────────────────────────────────
     void build_input();                                  // category: input: controllers
-    void build_editor();                                 // category: input: the edit popover
     void on_press(int n, double x, double y);            // category: input: double-click
     void on_drag_begin(double x, double y);              // category: input: left drag
     void on_drag_update(double dx, double dy);
@@ -133,7 +129,6 @@ private:
     void nudge(double dx, double dy);                    // category: input: arrows -- one step per press
     void cancel_drag();                                  // category: input: Escape mid-drag
     void open_editor(const model::Uuid& id);             // category: input: popover over the idea
-    void close_editor();                                 // category: input: apply what was typed
 
     model::Map&        m_map;
     model::MapJournal& m_journal;
@@ -187,13 +182,8 @@ private:
     model::Uuid          m_place_in;               // Place: the container the click is in
     std::function<int()> m_left_inset;             // s006: fit keeps clear of the toolbar
 
-    // The edit popover.
-    Gtk::Popover  m_editor;
-    Gtk::Entry    m_ed_title;
-    Gtk::DropDown m_ed_kind;
-    Gtk::TextView m_ed_notes;
-    model::Uuid   m_ed_id;
-    bool          m_ed_filling = false;
+    // The edit popover (s008: IdeaEditor, shared with the Space view).
+    IdeaEditor    m_editor;
 };
 
 }  // namespace noodle

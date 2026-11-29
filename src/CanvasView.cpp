@@ -17,7 +17,7 @@ using model::Uuid;
 static const model::ViewId& kView = model::views::kCanvas;
 
 CanvasView::CanvasView(model::Map& map, model::MapJournal& journal)
-    : m_map(map), m_journal(journal) {
+    : m_map(map), m_journal(journal), m_editor(map, journal, "canvas.editor") {
     set_name("canvas.view");
     set_hexpand(true);
     set_vexpand(true);
@@ -25,7 +25,8 @@ CanvasView::CanvasView(model::Map& map, model::MapJournal& journal)
     set_can_focus(true);
     set_draw_func(sigc::mem_fun(*this, &CanvasView::on_draw));
     build_input();
-    build_editor();
+    m_editor.set_parent(*this);
+    m_editor.signal_done().connect([this] { grab_focus(); queue_draw(); });
 }
 
 CanvasView::~CanvasView() {
@@ -51,8 +52,7 @@ void CanvasView::map_replaced() {  // New / Open: nothing from the old map survi
     m_hover_thread.clear();
     m_hint.clear();
     m_hint_timer.disconnect();
-    m_ed_id.clear();
-    m_editor.popdown();
+    m_editor.forget();
     m_sel.clear();
     m_sel_thread.clear();
     m_sizes.clear();
@@ -392,7 +392,7 @@ void CanvasView::delete_selection() {
     if (!m_sel_thread.empty()) done = model::verbs::delete_thread(m_journal, m_map, m_sel_thread);
     else if (!m_sel.empty())   done = model::verbs::delete_ideas(m_journal, m_map, m_sel);
     if (!done) return;
-    if (m_ed_id.size() && !m_map.idea(m_ed_id)) { m_ed_id.clear(); m_editor.popdown(); }
+    if (!m_editor.idea().empty() && !m_map.idea(m_editor.idea())) m_editor.forget();
     select({});
     m_journal.reselect({});
     if (auto lg = log::get(log::Area::Shell)) lg->info("canvas: delete -> {}", m_journal.undo_label());

@@ -8,6 +8,7 @@
 //
 // GTK side (Cairo + Pango), not model/: it measures text.
 #include "model/CanvasGeom.hpp"
+#include "model/Map.hpp"
 #include "model/Types.hpp"
 
 #include <cairomm/context.h>
@@ -49,5 +50,18 @@ struct BlockLook {
 // the title centred. `b` is the block's box in the context's units.
 void block(const Cairo::RefPtr<Cairo::Context>& cr, const model::Idea& i, const model::canvas::Rect& b,
            const Glib::RefPtr<Pango::Layout>& title, const BlockLook& look);
+
+// s008 -- the hint card (R1.5), shared by the Canvas (painted in place) and
+// the Space view (painted into a texture and drawn on top of the scene).
+//   hint_markup  what it says: the title, kind (guessed?), container or how
+//                many inside, the notes, the threads, a nudge to edit
+//   style_hint   dress a layout for it: 240 px column, at most 14 lines
+//   hint_card    the shadow, the card edged in the kind's colour, the text;
+//                `card` is the card's box (kHintPad around the text)
+inline constexpr double kHintPad = 12;
+Glib::ustring hint_markup(const model::Map& m, const model::Idea& i, const char* edit_hint);
+void style_hint(const Glib::RefPtr<Pango::Layout>& lay);
+void hint_card(const Cairo::RefPtr<Cairo::Context>& cr, const model::canvas::Rect& card, const model::Idea& i,
+               const Glib::RefPtr<Pango::Layout>& lay);
 
 }  // namespace noodle::paint

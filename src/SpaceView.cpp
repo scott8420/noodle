@@ -1,9 +1,14 @@
 #include "SpaceView.hpp"
 #include "BlockPaint.hpp"
 #include "Log.hpp"
+#include "model/SpaceWow.hpp"
 #include "model/Verbs.hpp"
 
+#include <gtkmm/settings.h>
+
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 
 // SpaceView.cpp -- lifecycle: realize / unrealize, the scene, the glide, the
 // mode, the focus, the selection (index: SpaceView.hpp).
@@ -17,7 +22,8 @@ namespace {
 constexpr double kPxPerUnit = 100;   // a block's px (canvas size) -> world units
 }
 
-SpaceView::SpaceView(model::Map& map, model::MapJournal& journal) : m_map(map), m_journal(journal) {
+SpaceView::SpaceView(model::Map& map, model::MapJournal& journal)
+    : m_map(map), m_journal(journal), m_editor(map, journal, "space.editor") {
     set_name("space.view");
     set_hexpand(true);
     set_vexpand(true);
@@ -30,10 +36,31 @@ SpaceView::SpaceView(model::Map& map, model::MapJournal& journal) : m_map(map), 
     signal_unrealize().connect(sigc::mem_fun(*this, &SpaceView::on_gl_unrealize), false);   // before the context goes
     signal_render().connect(sigc::mem_fun(*this, &SpaceView::on_render_gl), false);
     build_input();
+
+    // M6: the shared editor (a popover on this view), the clocks, the switches.
+    m_editor.set_parent(*this);
+    m_editor.signal_done().connect([this] { grab_focus(); queue_render(); });
+    m_t0 = g_get_monotonic_time();
+    if (auto st = Gtk::Settings::get_default()) {
+        m_animate = st->property_gtk_enable_animations().get_value();
+        st->property_gtk_enable_animations().signal_changed().connect([this] {
+            m_animate = Gtk::Settings::get_default()->property_gtk_enable_animations().get_value();
+            if (m_animate) ensure_tick();
+            queue_render();
+        });
+    }
+    if (const char* g = std::getenv("NOODLE_GLOW"); g && std::strcmp(g, "0") == 0) m_glow_on = false;
 }
 
 SpaceView::~SpaceView() {
     if (m_tick) remove_tick_callback(m_tick);
+    m_hint_timer.disconnect();
+    m_editor.unparent();
+}
+
+void SpaceView::size_allocate_vfunc(int w, int h, int baseline) {
+    Gtk::GLArea::size_allocate_vfunc(w, h, baseline);
+    if (m_editor.get_visible()) m_editor.present();
 }
 
 // ── realize / unrealize ─────────────────────────────────────────────────────
@@ -86,6 +113,10 @@ void SpaceView::map_replaced() {
     m_need_fit[0] = m_need_fit[1] = true;
     m_members.clear();
     m_scope_at.reset();
+    m_born.clear();
+    m_editor.forget();
+    m_hint.clear();
+    m_hint_timer.disconnect();
     if (!m_scope.empty()) {
         m_scope.clear();              // a new map starts at its top level
         m_scope_changed.emit();
@@ -246,6 +277,8 @@ void SpaceView::follow_scope() {
 void SpaceView::delete_selection() {
     if (m_sel.empty()) return;
     if (!model::verbs::delete_ideas(m_journal, m_map, m_sel)) return;
+    if (!m_editor.idea().empty() && !m_map.idea(m_editor.idea())) m_editor.forget();
+    m_hint.clear();
     select({});
     m_journal.reselect({});
     if (auto lg = log::get(log::Area::Shell)) lg->info("space: delete -> {}", m_journal.undo_label());
@@ -272,15 +305,26 @@ const sp::Scene& SpaceView::scene() {
         lg->debug("arranged: {} blocks around {}", m_scene->blocks.size(),
                   m_map.idea(m_scene->focus) ? m_map.idea(m_scene->focus)->title : std::string("nothing"));
     // Anything already on screen glides from where it was painted; a new idea
-    // grows out of the centre (R6.2: new ideas bloom outward).
+    // blooms out of its parent (M6, R6.2): it starts where its nearest
+    // neighbour toward the focus was painted, small, and opens out as it goes.
     std::map<Uuid, model::Vec3> from;
+    std::set<Uuid> born;
     if (m_glide_next && !m_shown.empty())
         for (const auto& [id, b] : m_scene->blocks) {
             auto it = m_shown.find(id);
-            const model::Vec3 start = it != m_shown.end() ? it->second : model::Vec3{};
+            model::Vec3 start;
+            if (it != m_shown.end()) {
+                start = it->second;
+            } else {
+                const Uuid parent = sp::bloom_parent(m_map, *m_scene, id);
+                if (auto p = m_shown.find(parent); p != m_shown.end()) start = p->second;
+                else if (auto q = m_scene->blocks.find(parent); q != m_scene->blocks.end()) start = q->second.at;
+                born.insert(id);
+            }
             if (!(start == b.at)) from[id] = start;
         }
     m_from = std::move(from);
+    m_born = std::move(born);
     m_glide_next = true;
     if (!m_from.empty()) {
         m_glide_t0 = g_get_monotonic_time();
@@ -292,12 +336,107 @@ const sp::Scene& SpaceView::scene() {
     return *m_scene;
 }
 
+// M6: a glide goes around the focus (or the scope you are in), not through
+// it, and settles -- out fast, a touch past, back to rest (R6.2).
 model::Vec3 SpaceView::painted(const Uuid& id) const {
     const auto& b = m_scene->blocks.at(id);
     auto it = m_from.find(id);
     if (it == m_from.end()) return b.at;
-    const double t = (g_get_monotonic_time() - m_glide_t0) / 1000.0 / m_glide_ms;
-    return sp::lerp(it->second, b.at, sp::ease(t));
+    return sp::orbit_path(it->second, b.at, glide_centre(), sp::settle(glide_t()));
+}
+
+double SpaceView::glide_t() const {
+    return std::clamp((g_get_monotonic_time() - m_glide_t0) / 1000.0 / m_glide_ms, 0.0, 1.0);
+}
+
+model::Vec3 SpaceView::glide_centre() const {
+    if (!m_scope.empty() && m_scene)
+        if (auto it = m_scene->blocks.find(m_scope); it != m_scene->blocks.end()) return it->second.at;
+    return {};   // the top level's focus sits at the origin
+}
+
+double SpaceView::born(const Uuid& id) const {
+    if (m_from.empty() || !m_born.contains(id)) return 1;
+    return sp::bloom_size(glide_t());
+}
+
+double SpaceView::seconds() const { return (g_get_monotonic_time() - m_t0) / 1e6; }
+
+model::Vec3 SpaceView::drawn(const Uuid& id) const {
+    const model::Vec3 p = painted(id);
+    if (!m_animate) return p;
+    // The idle float (R6.2): what is held or pointed at keeps still.
+    if (id == m_hover || std::find(m_sel.begin(), m_sel.end(), id) != m_sel.end()) return p;
+    const auto d = sp::drift(id, seconds(), m_scene->blocks.at(id).container ? sp::kDriftAmplitude * 0.5 : sp::kDriftAmplitude);
+    return {p.x + d.x, p.y + d.y, p.z + d.z};
+}
+
+// ── M6: editing in Space ────────────────────────────────────────────────────
+
+void SpaceView::add_linked() {
+    if (m_sel.empty()) { add_free(); return; }
+    // Off the first selected idea, a thread back to it (R1.6); no position:
+    // nothing is placed by hand in 3D, the layout finds it a spot, and it
+    // blooms out of its parent. The canvas places it the same way (unpinned).
+    const Uuid id = model::verbs::add_idea(m_journal, m_map, {.title = "New idea", .from = m_sel.front()});
+    if (!id.empty()) after_add(id);
+}
+
+void SpaceView::add_free() {
+    model::verbs::NewIdea n{.title = "New idea"};
+    if (!m_scope.empty()) n.container = m_scope;   // inside the container you are in
+    const Uuid id = model::verbs::add_idea(m_journal, m_map, n);
+    if (!id.empty()) after_add(id);
+}
+
+void SpaceView::after_add(const Uuid& id) {
+    select({id});
+    m_journal.reselect(selection_keys());
+    const auto& s = scene();
+    if (auto it = s.blocks.find(id); it != s.blocks.end()) {
+        const auto r = screen_box(id, it->second.at);   // where it lands, not where it is mid-bloom
+        m_hint.clear();
+        m_editor.open(id, Gdk::Rectangle(int(r.x), int(r.y), std::max(1, int(r.w)), std::max(1, int(r.h))));
+    }
+    if (auto lg = log::get(log::Area::Shell)) lg->info("space: {}", m_journal.undo_label());
+}
+
+void SpaceView::edit_selection() {
+    if (m_sel.size() != 1) return;
+    const auto& s = scene();
+    auto it = s.blocks.find(m_sel.front());
+    if (it == s.blocks.end()) return;
+    const auto r = screen_box(it->first, drawn(it->first));
+    m_hint.clear();
+    m_hint_timer.disconnect();
+    m_editor.open(it->first, Gdk::Rectangle(int(r.x), int(r.y), std::max(1, int(r.w)), std::max(1, int(r.h))));
+    queue_render();
+}
+
+// Tidy in Space (R5.3, R6.2): 3D has no hand positions to forget, so there is
+// nothing to undo -- it is the settling alone. Every block is lifted a little
+// out and turned back along its orbit, then settles into place.
+void SpaceView::tidy() {
+    const auto& s = scene();
+    if (s.blocks.empty()) return;
+    const model::Vec3 c = glide_centre();
+    std::map<Uuid, model::Vec3> now;   // where each is painted before the settle starts
+    for (const auto& [id, b] : s.blocks) now[id] = painted(id);
+    m_from.clear();
+    m_born.clear();
+    const double turn = 0.55;
+    for (const auto& [id, b] : s.blocks) {
+        const model::Vec3 p = now[id];
+        const double x = p.x - c.x, z = p.z - c.z;
+        const model::Vec3 lifted{c.x + 1.25 * (x * std::cos(turn) - z * std::sin(turn)), c.y + 1.25 * (p.y - c.y),
+                                 c.z + 1.25 * (x * std::sin(turn) + z * std::cos(turn))};
+        if (!(lifted == b.at)) m_from[id] = lifted;
+    }
+    m_glide_ms = 1300;
+    m_glide_t0 = g_get_monotonic_time();
+    ensure_tick();
+    if (auto lg = log::get(log::Area::Space)) lg->info("tidy: settle {} blocks", m_from.size());
+    queue_render();
 }
 
 void SpaceView::ensure_tick() {
@@ -308,9 +447,12 @@ bool SpaceView::on_tick(const Glib::RefPtr<Gdk::FrameClock>&) {
     const gint64 now = g_get_monotonic_time();
     bool busy = false;
     if (!m_from.empty()) {
-        if ((now - m_glide_t0) / 1000.0 >= m_glide_ms) m_from.clear();
+        if ((now - m_glide_t0) / 1000.0 >= m_glide_ms) { m_from.clear(); m_born.clear(); }
         else busy = true;
     }
+    // M6: the idle drift and the select pulse keep the clock running while
+    // Space is on screen (the frame clock stops by itself when it is not).
+    if (m_animate && m_gl_ok && m_scene && !m_scene->blocks.empty()) busy = true;
     if (m_tween) {
         const double t = sp::ease((now - m_tween_t0) / 1000.0 / m_tween_ms);
         model::Camera& c = cam();

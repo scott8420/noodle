@@ -30,6 +30,17 @@
 //     the whole-map view. LOD by size on screen (R3.6): dot / face / face +
 //     notes; a small container shows its banner only (model::space::block_lod,
 //     members_shown). Delete works here too (one verb, one step).
+//   * M6 (s008): the wow pass. A glow layer (ribbons, dots, rims, an aura
+//     round each idea) drawn at half size, blurred, added over the scene --
+//     the bloom; depth of field as a texture LOD bias by distance from the
+//     focused depth; thread glow levels and the select pulse; a gentle idle
+//     drift; every glide travels around the focus and settles (orbit_path,
+//     settle); new ideas bloom out of their parent; Tidy here is the settle.
+//     Editing comes to Space: Tab / N / F2 and the shared IdeaEditor, and the
+//     hint card (paint::hint_card as a texture). The numbers are all
+//     model::space (SpaceWow.hpp, selftested).
+#include "IdeaEditor.hpp"
+#include "model/CanvasGeom.hpp"
 #include "model/Map.hpp"
 #include "model/SpaceGeom.hpp"
 
@@ -40,6 +51,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -77,6 +89,12 @@ public:
     sigc::signal<void()>& signal_scope_changed() { return m_scope_changed; }
     void delete_selection();                             // category: selection: Delete -- one step
 
+    // ── M6: editing in Space + the settle ───────────────────────────────────
+    void add_linked();                                   // category: edit: Tab -- a new idea off the selection (one step)
+    void add_free();                                     // category: edit: N -- a new idea in the scope (one step)
+    void edit_selection();                               // category: edit: F2 -- the shared IdeaEditor
+    void tidy();                                         // category: lifecycle: nothing to forget in 3D: every block settles into orbit (not a step)
+
 private:
     // ── SpaceView.cpp ───────────────────────────────────────────────────────
     void on_gl_realize();                                // category: lifecycle
@@ -89,6 +107,13 @@ private:
     void select(std::vector<model::Uuid> ids);           // category: selection
     void set_scope(const model::Uuid& to, double ms);    // category: scope: switch + fly (enter / leave share it)
     void follow_scope();                                 // category: scope: after a re-arrange, keep up with the container
+    model::Vec3 glide_centre() const;                    // category: lifecycle: what glides orbit (the focus, or the scope)
+    double glide_t() const;                              // category: lifecycle: 0..1 through the glide (raw)
+    double born(const model::Uuid& id) const;            // category: lifecycle: M6 bloom-in size (1 = grown)
+    model::Vec3 drawn(const model::Uuid& id) const;      // category: lifecycle: painted + the idle drift (paint only)
+    double seconds() const;                              // category: lifecycle: since the view was made (drift, pulse)
+    void after_add(const model::Uuid& id);               // category: edit: select it, open the editor where it lands
+    void size_allocate_vfunc(int w, int h, int baseline) override;   // category: lifecycle: the editor popover follows
 
     // ── SpaceView_render.cpp: LOD (R3.6) ────────────────────────────────────
     void update_lod();                                   // category: render: each container's members_shown, this frame
@@ -105,6 +130,13 @@ private:
     void draw_containers(const glm::mat4& vp);           // category: render
     void draw_ribbons(const glm::mat4& vp);              // category: render
     void draw_blocks(const glm::mat4& vp);               // category: render: dots far, faces, notes cards close (M5)
+    // M6: the glow (bloom) -- what glows is collected while the scene draws,
+    // then drawn half size, blurred, and added over the scene.
+    bool glow_targets(int w, int h);                     // category: render: (re)make the two half-size targets
+    void free_glow();                                    // category: render
+    void draw_glow(const glm::mat4& vp, GLint screen_fb, const GLint viewport[4]);   // category: render
+    void draw_hint();                                    // category: render: the hint card, screen space, last
+    model::canvas::Rect screen_box(const model::Uuid& id, const model::Vec3& at) const;   // category: render: an idea's box on screen, px
 
     // ── SpaceView_input.cpp ─────────────────────────────────────────────────
     void build_input();                                  // category: input
@@ -140,6 +172,7 @@ private:
     const Face* notes_face(const model::Idea& i);        // category: text: M5 LOD -- the notes card (nullptr: no notes)
     std::string face_key(const model::Idea& i) const;   // category: text
     void drop_faces();                                   // category: text: (GL current) delete every texture
+    const Face* hint_face(const model::Idea& i);         // category: text: M6 -- the hint card (paint::hint_card)
 
     model::Map&        m_map;
     model::MapJournal& m_journal;
@@ -188,6 +221,25 @@ private:
     model::Camera                  m_scope_cam;      // the camera while inside
     std::optional<model::Vec3>     m_scope_at;       // the scope's centre when last arranged
     std::map<model::Uuid, double>  m_members;        // container -> members_shown, this frame
+
+    // M6: the wow pass.
+    std::set<model::Uuid> m_born;                    // blooming out of their parent this glide
+    gint64                m_t0 = 0;                  // the view's birth: drift + pulse clock
+    bool                  m_animate = true;          // gtk-enable-animations: drift + pulse
+    bool                  m_glow_on = true;          // NOODLE_GLOW=0 turns the bloom off
+    bool                  m_glow_ok = false;         // the targets are complete
+    GLuint                m_glow_fbo[2] = {0, 0}, m_glow_tex[2] = {0, 0};
+    int                   m_glow_w = 0, m_glow_h = 0;
+    GLuint                m_prog_blur = 0, m_prog_add = 0;
+    std::vector<float>    m_glow_ribbons;            // ribbon vertices (the ribbon layout), halo alpha
+    std::vector<float>    m_glow_balls;              // ball vertices (the ball layout): rims, dots, auras
+
+    // M6: editing + the hint card.
+    IdeaEditor            m_editor;
+    model::Uuid           m_hint;                    // the idea the card is about ("" = none)
+    sigc::connection      m_hint_timer;
+    Face                  m_hint_face;               // w / h: screen px, kHintMargin round the card
+    static constexpr double kHintMargin = 8;         // px: room for the card's shadow
 
     sigc::signal<void()> m_focus_changed, m_mode_changed, m_scope_changed;
 };

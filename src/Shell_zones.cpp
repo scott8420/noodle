@@ -121,6 +121,8 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
             "Drag to orbit, right-drag to pan, scroll to come closer; double-click an idea "
             "to bring it to the centre; double-click a container to fly inside it, "
             "<b>Backspace</b> to come back out. The toolbar switches Sphere and Rings. "
+            "<b>Tab</b> grows a new idea off the selected one, <b>F2</b> edits it, and "
+            "the hint card works here too. "
             "<b>Ctrl+1</b> is back to the canvas.\n\n"
             "File \u203a <b>Open Example</b> \u203a HSV Colour Model shows every kind, "
             "weights and containers.\n\n"
@@ -225,7 +227,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone: hamburger model
     view->append("Canvas", "win.view-canvas");   // s006
     view->append("Space", "win.view-space");
     view->append("Fit Map", "win.fit");
-    view->append("Tidy Canvas", "win.tidy");
+    view->append("Tidy", "win.tidy");   // s008: the canvas tidies; Space settles
     view->append("Hints drawer", "win.toggle-left-drawer");
     view->append("Report drawer", "win.toggle-right-drawer");
     menu->append_section(view);
