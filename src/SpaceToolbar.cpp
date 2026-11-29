@@ -13,7 +13,8 @@ SpaceToolbar::SpaceToolbar(SpaceView& space)
     : widgets::Box("space.toolbar", Gtk::Orientation::VERTICAL, 2),
       m_space(space),
       m_sphere("space.toolbar.sphere"),
-      m_rings("space.toolbar.rings") {
+      m_rings("space.toolbar.rings"),
+      m_fly("space.toolbar.fly") {
     add_css_class("osd");
     add_css_class("canvas-toolbar");   // the same card as the canvas's strip
     set_halign(Gtk::Align::START);
@@ -57,6 +58,26 @@ SpaceToolbar::SpaceToolbar(SpaceView& space)
     add_button("space.toolbar.edit", "document-edit-symbolic", "Edit the selected idea  (F2)", [this] { m_space.edit_selection(); });
     add_button("space.toolbar.tidy", "noodle-tidy-symbolic", "Tidy -- everything settles into orbit", [this] { m_space.tidy(); });
 
+    // s009: navigation.
+    auto sep3 = Gtk::make_managed<Gtk::Separator>(Gtk::Orientation::HORIZONTAL);
+    sep3->set_margin_top(3);
+    sep3->set_margin_bottom(3);
+    append(*sep3);
+    add_button("space.toolbar.anchor", "noodle-space-anchor-symbolic",
+               "Anchor on the selected idea -- fly to it and orbit it, the map stays put  (A; arrows hop on)", [this] { m_space.anchor_selected(); });
+    m_fly.set_icon_name("noodle-space-fly-symbolic");
+    m_fly.set_tooltip_text("Fly -- W A S D move, Q / E down / up, drag to look round  (F; F or Esc lands)");
+    m_fly.add_css_class("flat");
+    m_fly.set_focus_on_click(false);
+    m_fly.signal_toggled().connect([this] {
+        if (m_syncing) return;
+        m_space.set_flying(m_fly.get_active());
+        m_space.grab_focus();
+    });
+    append(m_fly);
+    add_button("space.toolbar.jump", "noodle-space-jump-symbolic", "Jump to an idea by name  (Ctrl+F, /)", [this] { m_space.open_jump(); });
+
+    m_space.signal_nav_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     m_space.signal_mode_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     m_space.signal_scope_changed().connect(sigc::mem_fun(*this, &SpaceToolbar::sync));
     sync();
@@ -78,6 +99,7 @@ void SpaceToolbar::sync() {
     m_syncing = true;
     (m_space.mode() == Mode::Rings ? m_rings : m_sphere).set_active(true);
     if (m_up) m_up->set_sensitive(!m_space.scope().empty());
+    m_fly.set_active(m_space.flying());
     m_syncing = false;
 }
 

@@ -28,6 +28,10 @@
     <file preprocess="xml-stripblanks" alias="noodle-space-sphere-symbolic.svg">icons/scalable/apps/noodle-space-sphere-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="noodle-space-rings-symbolic.svg">icons/scalable/apps/noodle-space-rings-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="noodle-space-focus-symbolic.svg">icons/scalable/apps/noodle-space-focus-symbolic.svg</file>
+    <!-- s009: navigation (anchor, fly, jump). -->
+    <file preprocess="xml-stripblanks" alias="noodle-space-anchor-symbolic.svg">icons/scalable/apps/noodle-space-anchor-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-space-fly-symbolic.svg">icons/scalable/apps/noodle-space-fly-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="noodle-space-jump-symbolic.svg">icons/scalable/apps/noodle-space-jump-symbolic.svg</file>
   </gresource>
   <!-- s005: the shipped example map, opened from File > Open Example (read
        straight out of the binary, so it works installed or not). -->

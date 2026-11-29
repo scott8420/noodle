@@ -26,6 +26,8 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     add_action("fit",           [this] { if (m_in_space) m_space.fit(); else m_canvas.fit(); });
     add_action("view-canvas",   [this] { show_view(false); });   // s006
     add_action("view-space",    [this] { show_view(true); });
+    // s009: jump to an idea by name -- Space only (wherever the keyboard is).
+    add_action("jump",          [this] { if (m_in_space) m_space.open_jump(); });
     add_action("dump-registry", sigc::mem_fun(*this, &Shell::on_dump_registry));
     add_action("about",         sigc::mem_fun(*this, &Shell::on_about));
     add_action("shortcuts",     sigc::mem_fun(*this, &Shell::on_shortcuts));

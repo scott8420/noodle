@@ -169,7 +169,14 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Space", "", {}, "Double-click a container", "Fly inside it: its members become the world (s007)"},
         {"Space", "", {}, "Backspace  /  Esc  /  scroll out", "Up a level, out of the container (the breadcrumb jumps)"},
         {"Space", "", {}, "Double-click empty  /  Home", "Fit the map (inside a container: fit it)"},
-        {"Space", "", {}, "Arrows  (Shift: further)", "Orbit"},
+        {"Space", "", {}, "Arrows", "Hop to the nearest idea that way, and orbit it (s009)"},
+        {"Space", "", {}, "Shift+Arrows", "Orbit"},
+        {"Space", "", {}, "A", "Anchor on the selected idea: fly to it and orbit it, the map stays put"},
+        {"Space", "", {}, "/  or  J", "Jump to an idea by name (as Ctrl+F)"},
+        {"Space", "", {}, "F", "Fly: move freely and look round (F or Esc lands)"},
+        {"Space", "", {}, "Flying: W A S D  /  Q E", "Forward, left, back, right  /  down, up (Shift: faster)"},
+        {"Space", "", {}, "Flying: drag  /  arrows  /  scroll", "Look round where you stand  /  move forward, back"},
+        {"Space", "", {}, "Click the axis gizmo (bottom right)", "Look along that axis; again: from the other side"},
         {"Space", "", {}, "S  /  R", "Sphere  /  Rings"},
         {"Space", "", {}, "Delete", "Delete the selection"},
         {"Space", "", {}, "Tab", "New idea off the selection -- it blooms out of it (s008)"},
@@ -192,6 +199,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // ── View (s006) ───────────────────────────────────────────────────────
         {"View", "win.view-canvas", {"<Ctrl>1"}, "", "The canvas (2D)"},
         {"View", "win.view-space",  {"<Ctrl>2"}, "", "Space (3D)"},
+        {"View", "win.jump",        {"<Ctrl>f"}, "", "Space: jump to an idea by name (into its container) (s009)"},
 
     };
     return kReg;

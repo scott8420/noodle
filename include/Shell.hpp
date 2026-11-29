@@ -7,6 +7,7 @@
 #include "SpaceView.hpp"     // s006 (M4): the 3D view
 #include "SpaceToolbar.hpp"  // s006: its tool strip
 #include "SpaceCrumbs.hpp"   // s007 (M5): its breadcrumb
+#include "SpaceNav.hpp"      // s009: gizmo + where-you-are + hop pad
 
 #include <gtkmm/applicationwindow.h>
 #include <giomm/menu.h>
@@ -149,6 +150,7 @@ private:
     SpaceView             m_space{m_map, m_journal};   // s006 (M4)
     SpaceToolbar          m_space_toolbar{m_space};
     SpaceCrumbs           m_space_crumbs{m_space, m_map};   // s007 (M5): inside a container
+    SpaceNav              m_space_nav{m_space, m_map};      // s009: bottom right, only in Space
     widgets::Stack        m_views;            // s006: canvas | space, the overlay's base
     bool                  m_in_space = false;
     bool                  m_switching = false;   // show_view is setting the header toggles

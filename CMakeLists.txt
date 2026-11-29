@@ -66,6 +66,7 @@ add_library(noodle_model STATIC
     # s006 (M4): the Space view's geometry (positions, ribbons, camera, picking)
     src/model/SpaceGeom.cpp
     src/model/SpaceWow.cpp
+    src/model/SpaceNav.cpp
 )
 target_include_directories(noodle_model PUBLIC include)
 target_include_directories(noodle_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
@@ -80,6 +81,7 @@ add_executable(noodle_selftest
     src/selftest_example.cpp
     src/selftest_space.cpp
     src/selftest_wow.cpp
+    src/selftest_nav.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
@@ -145,6 +147,8 @@ add_executable(noodle
     src/SpaceView_text.cpp
     src/SpaceToolbar.cpp
     src/SpaceCrumbs.cpp
+    src/SpaceNav.cpp
+    src/SpaceJump.cpp
     src/AboutWindow.cpp
     src/ShortcutsDialog.cpp
     src/Registry.cpp

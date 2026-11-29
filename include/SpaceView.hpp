@@ -39,10 +39,22 @@
 //     Editing comes to Space: Tab / N / F2 and the shared IdeaEditor, and the
 //     hint card (paint::hint_card as a texture). The numbers are all
 //     model::space (SpaceWow.hpp, selftested).
+//   * s009: navigation (Scott's asks). An ANCHOR is the idea the camera
+//     orbits: anchor_on() flies the target to it (A / the toolbar, a jump, a
+//     hop) and the camera keeps following it when the map re-forms. Arrows
+//     hop to the nearest idea that way on screen (Shift+arrows orbit). FLY
+//     (F) frees the camera: W A S D / Q E move, a drag or the arrows turn your
+//     head where you stand. A jump (Ctrl+F, /, J) finds an idea by name and
+//     flies there -- into its container if it has one. The axis gizmo snaps
+//     the view (snap_to_axis). All navigation: not saved, not a step. The
+//     numbers are model::space (SpaceNav.hpp, selftested); SpaceNav is the
+//     gizmo + readout + hop pad, SpaceJump the find popover.
 #include "IdeaEditor.hpp"
+#include "SpaceJump.hpp"
 #include "model/CanvasGeom.hpp"
 #include "model/Map.hpp"
 #include "model/SpaceGeom.hpp"
+#include "model/SpaceNav.hpp"
 
 #include <epoxy/gl.h>
 #include <glm/mat4x4.hpp>
@@ -94,6 +106,31 @@ public:
     void add_free();                                     // category: edit: N -- a new idea in the scope (one step)
     void edit_selection();                               // category: edit: F2 -- the shared IdeaEditor
     void tidy();                                         // category: lifecycle: nothing to forget in 3D: every block settles into orbit (not a step)
+
+    // ── s009: navigation ────────────────────────────────────────────────────
+    model::space::Basis camera_basis() const;            // category: camera: for the gizmo
+    void snap_to_axis(int axis, int sign);               // category: camera: the gizmo -- look along an axis
+    void anchor_on(const model::Uuid& id);               // category: camera: fly to it and orbit it; selects it
+    void anchor_selected();                              // category: camera: A / the toolbar
+    const model::Uuid& anchor() const { return m_anchor; }
+    void hop(double dx, double dy);                      // category: camera: arrows / the pad -- the nearest idea that way
+    void open_jump();                                    // category: camera: Ctrl+F, /, J -- find an idea by name
+    void jump_to(const model::Uuid& id);                 // category: camera: into its container if need be, then anchor
+    void set_flying(bool on);                            // category: camera: F -- move freely, look around
+    bool flying() const { return m_flying; }
+    struct NavState {
+        model::Uuid        anchor_id;      // what the camera orbits ("" = a point in space)
+        std::string        anchor_title;
+        bool               anchored = false;   // an idea the user anchored on (vs the focus by default)
+        bool               anchor_container = false;
+        bool               flying = false;
+        model::space::Where where;
+        std::string        inside_title;   // the innermost container the eye is in
+        std::string        scope_title;    // the container navigated into (the breadcrumb's last), "" = top
+    };
+    NavState nav_state();                                // category: camera: the readout
+    sigc::signal<void()>& signal_camera_moved() { return m_camera_moved; }   // every frame drawn
+    sigc::signal<void()>& signal_nav_changed()  { return m_nav_changed; }    // anchor / fly switched
 
 private:
     // ── SpaceView.cpp ───────────────────────────────────────────────────────
@@ -148,6 +185,10 @@ private:
     bool on_scroll(double dx, double dy);                // category: input: dolly
     bool on_key(guint keyval, guint code, Gdk::ModifierType state);
     model::Uuid pick_at(double x, double y);             // category: input: screen -> ray -> model::space::pick
+    bool pickable(const model::Uuid& id) const;          // category: input: inside the scope, shown, not the scope
+    std::vector<model::space::OnScreen> on_screen();     // category: input: s009 -- what hop() chooses from
+    void on_key_up(guint keyval, guint code, Gdk::ModifierType state);   // category: input: fly keys let go
+    bool fly_key(guint keyval, bool down);               // category: input: W A S D Q E Shift
 
     // ── SpaceView_camera.cpp ────────────────────────────────────────────────
     model::Camera& cam();                                // category: camera: this mode's (in the map); inside a scope, the session's
@@ -161,6 +202,10 @@ private:
     model::Camera fitted() const;                        // category: camera: target the focus (or the scope), back far enough
     void tween_camera(const model::Camera& to, double ms);   // category: camera
     void stop_tween();                                   // category: camera: a hand on the camera wins
+    void set_anchor(const model::Uuid& id);              // category: camera: s009 ("" = none); says so
+    void follow_anchor();                                // category: camera: after a re-arrange, keep orbiting it
+    void look_around(double dyaw, double dpitch);        // category: camera: fly -- the eye stays
+    bool fly_tick(double dt);                            // category: camera: held keys move the eye; true = moving
 
     // ── SpaceView_text.cpp ──────────────────────────────────────────────────
     struct Face {
@@ -241,7 +286,16 @@ private:
     Face                  m_hint_face;               // w / h: screen px, kHintMargin round the card
     static constexpr double kHintMargin = 8;         // px: room for the card's shadow
 
+    // s009: navigation (not saved, not steps).
+    model::Uuid                m_anchor;             // "" = none: the camera orbits a point (the focus by default)
+    std::optional<model::Vec3> m_anchor_at;          // where it was when last arranged
+    bool                       m_flying = false;
+    std::set<guint>            m_held;               // fly keys held down (lower case; GDK_KEY_Shift_L = fast)
+    gint64                     m_fly_t = 0;          // last fly step
+    SpaceJump                  m_jump;
+
     sigc::signal<void()> m_focus_changed, m_mode_changed, m_scope_changed;
+    sigc::signal<void()> m_camera_moved, m_nav_changed;
 };
 
 }  // namespace noodle

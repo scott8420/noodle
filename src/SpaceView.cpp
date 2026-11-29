@@ -23,7 +23,7 @@ constexpr double kPxPerUnit = 100;   // a block's px (canvas size) -> world unit
 }
 
 SpaceView::SpaceView(model::Map& map, model::MapJournal& journal)
-    : m_map(map), m_journal(journal), m_editor(map, journal, "space.editor") {
+    : m_map(map), m_journal(journal), m_editor(map, journal, "space.editor"), m_jump(map) {
     set_name("space.view");
     set_hexpand(true);
     set_vexpand(true);
@@ -40,6 +40,10 @@ SpaceView::SpaceView(model::Map& map, model::MapJournal& journal)
     // M6: the shared editor (a popover on this view), the clocks, the switches.
     m_editor.set_parent(*this);
     m_editor.signal_done().connect([this] { grab_focus(); queue_render(); });
+    // s009: the jump popover, on this view too.
+    m_jump.set_parent(*this);
+    m_jump.signal_picked().connect(sigc::mem_fun(*this, &SpaceView::jump_to));
+    m_jump.signal_closed().connect([this] { grab_focus(); });
     m_t0 = g_get_monotonic_time();
     if (auto st = Gtk::Settings::get_default()) {
         m_animate = st->property_gtk_enable_animations().get_value();
@@ -56,6 +60,7 @@ SpaceView::~SpaceView() {
     if (m_tick) remove_tick_callback(m_tick);
     m_hint_timer.disconnect();
     m_editor.unparent();
+    m_jump.unparent();
 }
 
 void SpaceView::size_allocate_vfunc(int w, int h, int baseline) {
@@ -117,6 +122,10 @@ void SpaceView::map_replaced() {
     m_editor.forget();
     m_hint.clear();
     m_hint_timer.disconnect();
+    m_anchor.clear();                 // s009: a new map: nothing anchored, not flying
+    m_anchor_at.reset();
+    m_held.clear();
+    if (m_flying) { m_flying = false; m_nav_changed.emit(); }
     if (!m_scope.empty()) {
         m_scope.clear();              // a new map starts at its top level
         m_scope_changed.emit();
@@ -144,6 +153,7 @@ void SpaceView::select(std::vector<Uuid> ids) {
 
 void SpaceView::set_mode(Mode m) {
     if (m == m_mode) return;
+    set_anchor({});                   // s009: each mode has its own camera
     const model::Camera from = cam();
     m_mode = m;
     m_scene.reset();
@@ -182,6 +192,13 @@ void SpaceView::refocus(const Uuid& id) {
         to = fitted();
     }
     tween_camera(to, 900);
+    // s009: the camera now orbits the new focus -- it is the anchor.
+    if (m_scope.empty()) {
+        set_anchor(id);
+        if (auto it = s.blocks.find(id); it != s.blocks.end()) m_anchor_at = it->second.at;
+    } else {
+        set_anchor({});
+    }
     if (auto lg = log::get(log::Area::Space)) lg->info("refocus -> {}", m_map.idea(id)->title);
     m_focus_changed.emit();
     queue_render();
@@ -219,6 +236,7 @@ void SpaceView::leave_to(const Uuid& to) {
 void SpaceView::set_scope(const Uuid& to, double ms) {
     const model::Camera from = cam();
     const bool was_top = m_scope.empty();
+    set_anchor({});                   // s009: anchor_on() sets it again after a jump in
     m_scope = to;
     m_scope_at.reset();
     scene();
@@ -333,6 +351,7 @@ const sp::Scene& SpaceView::scene() {
     std::erase_if(m_sel, [this](const Uuid& id) { return !m_scene->blocks.contains(id); });
     if (!m_scene->blocks.contains(m_hover)) m_hover.clear();
     follow_scope();
+    follow_anchor();                  // s009
     return *m_scene;
 }
 
@@ -453,6 +472,12 @@ bool SpaceView::on_tick(const Glib::RefPtr<Gdk::FrameClock>&) {
     // M6: the idle drift and the select pulse keep the clock running while
     // Space is on screen (the frame clock stops by itself when it is not).
     if (m_animate && m_gl_ok && m_scene && !m_scene->blocks.empty()) busy = true;
+    // s009: flying -- held keys move the eye.
+    if (m_flying && !m_held.empty()) {
+        const double dt = std::clamp((now - m_fly_t) / 1e6, 0.0, 0.1);
+        m_fly_t = now;
+        if (fly_tick(dt)) busy = true;
+    }
     if (m_tween) {
         const double t = sp::ease((now - m_tween_t0) / 1000.0 / m_tween_ms);
         model::Camera& c = cam();

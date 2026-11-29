@@ -123,6 +123,10 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
             "<b>Backspace</b> to come back out. The toolbar switches Sphere and Rings. "
             "<b>Tab</b> grows a new idea off the selected one, <b>F2</b> edits it, and "
             "the hint card works here too. "
+            "Bottom right: the <b>XYZ gizmo</b> (click an axis to look along it), where you "
+            "are, and a pad. <b>Arrows</b> hop to the nearest idea, <b>A</b> anchors on the "
+            "selected one, <b>Ctrl+F</b> jumps to an idea by name, <b>F</b> flies "
+            "(W A S D, Q / E, drag to look). "
             "<b>Ctrl+1</b> is back to the canvas.\n\n"
             "File \u203a <b>Open Example</b> \u203a HSV Colour Model shows every kind, "
             "weights and containers.\n\n"
@@ -196,6 +200,8 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
     m_space_toolbar.set_visible(false);
     m_overlay.add_overlay(m_space_crumbs);    // s007: the breadcrumb, only inside a container
     m_space_crumbs.set_active(false);
+    m_overlay.add_overlay(m_space_nav);       // s009: gizmo + readout + hop pad, only in Space
+    m_space_nav.set_visible(false);
     m_overlay.add_overlay(m_left_drawer);
     m_overlay.add_overlay(m_right_drawer);
 }

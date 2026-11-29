@@ -347,6 +347,7 @@ bool SpaceView::on_render_gl(const Glib::RefPtr<Gdk::GLContext>&) {
     m_shown.clear();
     for (const auto& [id, b] : s.blocks) m_shown[id] = painted(id);
     glBindVertexArray(0);
+    m_camera_moved.emit();          // s009: the gizmo + readout follow the frame
     return true;
 }
 
