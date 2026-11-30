@@ -1,5 +1,15 @@
 #include "IdeaEditor.hpp"
+#include "ImageStore.hpp"
+#include "Log.hpp"
 #include "model/Verbs.hpp"
+#include "model/io/Bundle.hpp"
+
+#include <giomm/liststore.h>
+#include <gtkmm/alertdialog.h>
+#include <gtkmm/filedialog.h>
+#include <gtkmm/filefilter.h>
+#include <gtkmm/filelauncher.h>
+#include <gtkmm/window.h>
 
 #include <gtkmm/box.h>
 #include <gtkmm/label.h>
@@ -54,6 +64,54 @@ IdeaEditor::IdeaEditor(model::Map& map, model::MapJournal& journal, const std::s
     row->append(m_kind);
     box->append(*row);
 
+    // s014: the picture row -- preview, what it is, Choose / Remove / View.
+    auto prow = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 6);
+    m_pic.set_name(name + ".picture");
+    m_pic.set_pixel_size(48);
+    m_pic_label.set_name(name + ".picture-label");
+    m_pic_label.add_css_class("dim-label");
+    m_pic_label.set_xalign(0);
+    m_pic_label.set_hexpand(true);
+    m_pic_label.set_ellipsize(Pango::EllipsizeMode::END);
+    m_pic_label.set_max_width_chars(14);
+    m_pic_choose.set_name(name + ".picture-choose");
+    m_pic_choose.set_label("Choose\u2026");
+    m_pic_choose.set_tooltip_text("Choose a picture for this idea (PNG, JPEG, WebP, SVG ...)");
+    m_pic_choose.signal_clicked().connect(sigc::mem_fun(*this, &IdeaEditor::choose_picture));
+    m_pic_view.set_name(name + ".picture-view");
+    m_pic_view.set_icon_name("zoom-in-symbolic");
+    m_pic_view.set_tooltip_text("View the picture full size");
+    m_pic_view.add_css_class("flat");
+    m_pic_view.signal_clicked().connect([this] {
+        const auto* i = m_map.idea(m_id);
+        if (!i) return;
+        const auto f = images().file(*i);
+        if (f.empty()) return;
+        auto* win = dynamic_cast<Gtk::Window*>(get_root());
+        if (!win) return;
+        auto launcher = Gtk::FileLauncher::create(Gio::File::create_for_path(f.string()));
+        popdown();
+        launcher->launch(*win, [launcher](const Glib::RefPtr<Gio::AsyncResult>& r) {
+            try { launcher->launch_finish(r); }
+            catch (const Glib::Error& e) { if (auto lg = log::get(log::Area::Io)) lg->warn("view picture: {}", e.what()); }
+        });
+    });
+    m_pic_remove.set_name(name + ".picture-remove");
+    m_pic_remove.set_icon_name("user-trash-symbolic");
+    m_pic_remove.set_tooltip_text("Remove the picture (Ctrl+Z puts it back)");
+    m_pic_remove.add_css_class("flat");
+    m_pic_remove.signal_clicked().connect([this] {
+        if (m_id.empty()) return;
+        model::verbs::set_image(m_journal, m_map, m_id, std::nullopt);
+        if (const auto* i = m_map.idea(m_id)) fill_picture(*i);
+    });
+    prow->append(m_pic);
+    prow->append(m_pic_label);
+    prow->append(m_pic_choose);
+    prow->append(m_pic_view);
+    prow->append(m_pic_remove);
+    box->append(*prow);
+
     auto scroll = Gtk::make_managed<Gtk::ScrolledWindow>();
     scroll->set_policy(Gtk::PolicyType::NEVER, Gtk::PolicyType::AUTOMATIC);
     scroll->set_min_content_height(90);
@@ -88,6 +146,7 @@ void IdeaEditor::open(const Uuid& id, const Gdk::Rectangle& at) {
     m_notes.get_buffer()->set_text(i->notes);
     for (std::size_t k = 0; k < model::kAllKinds.size(); ++k)
         if (model::kAllKinds[k] == i->kind) m_kind.set_selected(static_cast<guint>(k));
+    fill_picture(*i);
     m_filling = false;
     set_pointing_to(at);
     popup();
@@ -114,6 +173,71 @@ void IdeaEditor::finish() {   // the popover closed: what was typed becomes step
         }
     }
     m_done.emit();
+}
+
+// ── s014: the picture ───────────────────────────────────────────────────────
+
+void IdeaEditor::fill_picture(const model::Idea& i) {
+    const bool has = bool(i.image);
+    const bool there = has && !images().missing(i);
+    if (there) m_pic.set(images().file(i).string());
+    else m_pic.clear();
+    m_pic.set_visible(there);
+    m_pic_label.set_text(!has ? "No picture" : there ? "Picture" : "Picture missing");
+    m_pic_label.set_tooltip_text(has ? i.image->path : "");
+    m_pic_choose.set_label(has ? "Change\u2026" : "Choose\u2026");
+    m_pic_view.set_visible(there);
+    m_pic_remove.set_visible(has);
+}
+
+void IdeaEditor::choose_picture() {
+    const Uuid id = m_id;
+    auto* win = dynamic_cast<Gtk::Window*>(get_root());
+    if (id.empty() || !win) return;
+    popdown();   // the title / notes typed so far become steps first (finish)
+
+    auto dialog = Gtk::FileDialog::create();
+    dialog->set_title("Choose a picture");
+    dialog->set_modal(true);
+    auto filters = Gio::ListStore<Gtk::FileFilter>::create();
+    auto pics = Gtk::FileFilter::create();
+    pics->set_name("Pictures");
+    pics->add_pixbuf_formats();
+    for (const char* p : {"*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.gif", "*.webp", "*.svg", "*.bmp"})
+        pics->add_pattern(p);
+    filters->append(pics);
+    dialog->set_filters(filters);
+    dialog->set_default_filter(pics);
+    dialog->open(*win, [this, dialog, id](const Glib::RefPtr<Gio::AsyncResult>& result) {
+        try {
+            auto file = dialog->open_finish(result);
+            if (file && !file->get_path().empty()) picture_chosen(id, file->get_path());
+        } catch (const Glib::Error& e) {
+            if (auto lg = log::get(log::Area::Io)) lg->info("picture: dismissed ({})", e.what());
+        }
+    });
+}
+
+void IdeaEditor::picture_chosen(const Uuid& id, const std::string& file) {
+    auto fail = [this](const std::string& why) {
+        if (auto lg = log::get(log::Area::Io)) lg->warn("picture: {}", why);
+        auto* win = dynamic_cast<Gtk::Window*>(get_root());
+        auto alert = Gtk::AlertDialog::create("Can't use that picture");
+        alert->set_detail(why);
+        if (win) alert->show(*win);
+    };
+    if (!m_map.idea(id)) return;   // deleted while the dialog was up
+    const auto& root = images().root();
+    if (root.empty()) { fail("There is nowhere to keep it (no folder for this map)."); return; }
+    const auto ref = model::io::import_image(root, file, id);
+    if (!ref) { fail("Couldn't copy " + file + " into the map's images."); return; }
+    model::verbs::set_image(m_journal, m_map, id, ref);
+    const auto* i = m_map.idea(id);
+    if (i && images().missing(*i)) {
+        // Copied, but it won't decode: say so, and leave it (Ctrl+Z takes it off).
+        fail(std::filesystem::path(file).filename().string() + " isn't a picture Noodle can read.");
+    }
+    if (auto lg = log::get(log::Area::Io)) lg->info("picture: '{}' -> {}", file, ref->path);
 }
 
 }  // namespace noodle

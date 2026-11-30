@@ -107,4 +107,34 @@ std::vector<Uuid> inside(const Scene& s, const Map& m, const Rect& r);
 // (Canvas and Space) place their card with this.
 Rect card_spot(const Rect& block, double cw, double ch, double vw, double vh);
 
+// ── s014: an idea's picture (R1.4) ──────────────────────────────────────────
+// A block with an image shows it as a thumbnail ABOVE its title, inside the
+// shape; the hint card shows it bigger (the "expanded" image, R1.5). The
+// sizes are canvas px; the view measures the text and reads the image's
+// natural size, everything else is decided here.
+inline constexpr double kThumbMaxW = 150, kThumbMaxH = 104;   // on the block
+inline constexpr double kCardImgW  = 240, kCardImgH  = 200;   // in the hint card (the text column is 240)
+inline constexpr double kThumbGap  = 6;                       // picture -> title
+
+// The picture's size: the image (iw x ih px) scaled to fit max_w x max_h,
+// aspect kept -- down for a photo, up for an icon, but never past 3x (a
+// 16 px icon stays crisp-ish rather than a blur). Never under 1 px a side;
+// {0, 0} for an image with no size.
+Size thumb_fit(double iw, double ih, double max_w, double max_h);
+
+// The block for a title of `text` px (the layout's pixel size, ink-trimmed)
+// in shape `s`, with a picture of `thumb` px above it if there is one. With
+// no thumb this is the s003 rule exactly (paint::block_size used to own it):
+// padding by shape, a globe round, at least 72 x 34.
+Size block_for(Size text, Shape s, std::optional<Size> thumb = std::nullopt);
+
+// Where things go inside block `b`: the picture's box (zero size with no
+// thumb) and the title's centre line. Picture + gap + title are one stack,
+// centred in the block; with no thumb the title sits at b.cy() as before.
+struct BlockParts {
+    Rect   thumb;
+    double title_cy = 0;
+};
+BlockParts block_parts(const Rect& b, Size text, std::optional<Size> thumb);
+
 }  // namespace noodle::model::canvas

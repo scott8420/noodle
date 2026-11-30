@@ -175,4 +175,56 @@ Rect extent(const Scene& s, double pad) {
     return {x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad};
 }
 
+// ── s014: pictures ──────────────────────────────────────────────────────────
+
+Size thumb_fit(double iw, double ih, double max_w, double max_h) {
+    if (!(iw > 0) || !(ih > 0) || !(max_w > 0) || !(max_h > 0)) return {0, 0};
+    const double k = std::min({max_w / iw, max_h / ih, 3.0});
+    return {std::max(1.0, std::round(iw * k)), std::max(1.0, std::round(ih * k))};
+}
+
+Size block_for(Size text, Shape s, std::optional<Size> thumb) {
+    // The content: the title alone, or the picture stacked over it.
+    double w = text.w, h = text.h;
+    const bool pic = thumb && thumb->w > 0 && thumb->h > 0;
+    if (pic) {
+        w = std::max(w, thumb->w);
+        h = text.h + kThumbGap + thumb->h;
+    }
+    Size out;
+    switch (s) {
+        case Shape::Rect:  out = {w + 26.0, h + 16.0}; break;
+        case Shape::Cloud: out = pic ? Size{w * 1.30 + 52.0, h * 1.25 + 38.0} : Size{w + 52.0, h + 38.0}; break;
+        case Shape::Globe: {
+            // Text alone: the s003 rule. A picture is a rectangle, so the
+            // circle must hold its corners: the diagonal, plus a margin.
+            const double d = pic ? std::hypot(w, h) + 20.0 : std::max(w + 30.0, h + 30.0) * 1.04;
+            out = {d, d};
+            break;
+        }
+        case Shape::Sphere:
+            // Corners rounded at 42% of the short side: give a picture room.
+            out = pic ? Size{w + 48.0, h + 40.0} : Size{w + 32.0, h + 20.0};
+            break;
+        default:           out = {w + 32.0, h + 20.0}; break;
+    }
+    out.w = std::max(out.w, 72.0);
+    out.h = std::max(out.h, 34.0);
+    return out;
+}
+
+BlockParts block_parts(const Rect& b, Size text, std::optional<Size> thumb) {
+    BlockParts p;
+    if (!thumb || !(thumb->w > 0) || !(thumb->h > 0)) {
+        p.thumb = {b.cx(), b.cy(), 0, 0};
+        p.title_cy = b.cy();
+        return p;
+    }
+    const double stack = thumb->h + kThumbGap + text.h;
+    const double top = b.cy() - stack / 2;
+    p.thumb = {b.cx() - thumb->w / 2, top, thumb->w, thumb->h};
+    p.title_cy = top + thumb->h + kThumbGap + text.h / 2;
+    return p;
+}
+
 }  // namespace noodle::model::canvas

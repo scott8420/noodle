@@ -132,6 +132,7 @@ private:
     void export_to(Export what, const std::filesystem::path& file);   // category: helper: s012 -- write it, or say why not
     std::string export_stem() const;              // category: helper: s012 -- the name an export is offered
     void after_replace();                         // category: helper: a new document -- journal, canvas, title
+    void sync_image_root();                       // category: helper: s014 -- ImageStore's root = the bundle or m_unsaved
     void confirm_discard(std::function<void()> then);     // category: helper: "Save changes?" before losing them
     void show_error(const std::string& heading, const std::string& detail);   // category: helper
     void update_title();                          // category: helper: "• Novel — Noodle"
@@ -187,6 +188,7 @@ private:
     View                  m_view = View::Canvas;
     bool                  m_switching = false;   // show_view is setting the header toggles
     std::filesystem::path m_doc;               // the map's bundle; empty = never saved
+    std::filesystem::path m_unsaved;           // s014: an unsaved map's pictures (io::unsaved_dir), emptied on replace / quit
     bool                  m_dirty = false;     // a step since the last save / open / new
     bool                  m_closing = false;   // the close-request answer was "discard" / saved
     Glib::RefPtr<Gio::Menu>         m_edit_menu;   // Undo / Redo items, re-labelled live

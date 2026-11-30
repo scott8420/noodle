@@ -1,4 +1,5 @@
 #include "SpaceView.hpp"
+#include "ImageStore.hpp"
 #include "BlockPaint.hpp"
 
 #include <cairomm/surface.h>
@@ -27,6 +28,7 @@ std::string SpaceView::face_key(const model::Idea& i) const {
     std::string k = i.title + "|" + std::string(model::kind_name(i.kind)) + "|" +
                     std::string(model::shape_name(i.shape)) + "|";
     if (i.colour) k += std::to_string(i.colour->r) + "," + std::to_string(i.colour->g) + "," + std::to_string(i.colour->b);
+    k += "|" + images().key(i);   // s014: its picture
     if (std::find(m_sel.begin(), m_sel.end(), i.id) != m_sel.end()) k += "|sel";
     if (m_hover == i.id) k += "|hov";
     return k;
@@ -40,7 +42,8 @@ const SpaceView::Face& SpaceView::face(const model::Idea& i, bool label) {
 
     auto lay = create_pango_layout(i.title.empty() ? Glib::ustring("Untitled") : Glib::ustring(i.title));
     paint::style_title(lay, i);
-    const auto sz = paint::block_size(lay, i.shape);
+    const paint::Picture pic = images().thumb(i);   // s014
+    const auto sz = paint::block_size(lay, i.shape, pic);
     const double cw = sz.w + 2 * kMargin, ch = sz.h + 2 * kMargin;
     const int pw = std::max(1, int(std::ceil(cw * kScale))), ph = std::max(1, int(std::ceil(ch * kScale)));
 
@@ -52,6 +55,7 @@ const SpaceView::Face& SpaceView::face(const model::Idea& i, bool label) {
         look.selected = key.find("|sel") != std::string::npos;
         look.hovered = key.ends_with("|hov");
         look.line = 1.2;
+        look.picture = pic;
         paint::block(cr, i, {kMargin, kMargin, sz.w, sz.h}, lay, look);
     }
     surf->flush();
@@ -161,23 +165,23 @@ void SpaceView::drop_faces() {
 const SpaceView::Face* SpaceView::hint_face(const model::Idea& i) {
     const Glib::ustring markup = paint::hint_markup(m_map, i, "F2 to edit");
     const int sf = std::max(1, get_scale_factor());
-    const std::string key = std::string(markup) + "|" + std::to_string(sf);
+    const std::string key = std::string(markup) + "|" + std::to_string(sf) + "|" + images().key(i);
     Face& f = m_hint_face;
     if (f.tex && f.key == key) return &f;
 
     auto lay = create_pango_layout("");
     lay->set_markup(markup);
     paint::style_hint(lay);
-    int lw = 0, lh = 0;
-    lay->get_pixel_size(lw, lh);
-    const double cw = lw + 2 * paint::kHintPad, ch = lh + 2 * paint::kHintPad;
+    const paint::Picture pic = images().card(i);   // s014: the expanded picture
+    const auto cs = paint::hint_size(lay, pic);
+    const double cw = cs.w, ch = cs.h;
     const double tw = cw + 2 * kHintMargin, th = ch + 2 * kHintMargin;
     const int pw = std::max(1, int(std::ceil(tw * sf))), ph = std::max(1, int(std::ceil(th * sf)));
     auto surf = Cairo::ImageSurface::create(Cairo::Surface::Format::ARGB32, pw, ph);
     {
         auto cr = Cairo::Context::create(surf);
         cr->scale(sf, sf);
-        paint::hint_card(cr, {kHintMargin, kHintMargin, cw, ch}, i, lay);
+        paint::hint_card(cr, {kHintMargin, kHintMargin, cw, ch}, i, lay, pic);
     }
     surf->flush();
     std::vector<unsigned char> px(std::size_t(pw) * ph * 4);

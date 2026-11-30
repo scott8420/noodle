@@ -108,6 +108,7 @@ add_executable(noodle_selftest
     src/selftest_io.cpp
     src/selftest_folio.cpp
     src/selftest_tour.cpp
+    src/selftest_image.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)
@@ -167,6 +168,7 @@ add_executable(noodle
     src/IdeaEditor.cpp
     # s006: how a block looks, shared by the canvas and the space's billboards
     src/BlockPaint.cpp
+    src/ImageStore.cpp
     # s006 (M4): the 3D view -- a split class (index: include/SpaceView.hpp)
     src/SpaceView.cpp
     src/SpaceView_render.cpp

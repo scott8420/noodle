@@ -1,4 +1,5 @@
 #include "SpaceView.hpp"
+#include "ImageStore.hpp"
 #include "BlockPaint.hpp"
 #include "Log.hpp"
 #include "model/SpaceWow.hpp"
@@ -317,11 +318,11 @@ void SpaceView::delete_selection() {
 
 sp::Size SpaceView::measure(const model::Idea& i) {
     const std::string key = std::string(model::shape_name(i.shape)) + "|" +
-                            std::string(model::kind_name(i.kind)) + "|" + i.title;
+                            std::string(model::kind_name(i.kind)) + "|" + i.title + "|" + images().key(i);
     if (auto it = m_sizes.find(key); it != m_sizes.end()) return it->second;
     auto lay = create_pango_layout(i.title.empty() ? Glib::ustring("Untitled") : Glib::ustring(i.title));
     paint::style_title(lay, i);
-    const auto px = paint::block_size(lay, i.shape);
+    const auto px = paint::block_size(lay, i.shape, images().thumb(i));   // s014: with its picture
     const sp::Size s{px.w / kPxPerUnit, px.h / kPxPerUnit};
     m_sizes[key] = s;
     return s;

@@ -1,4 +1,5 @@
 #include "CanvasView.hpp"
+#include "ImageStore.hpp"
 #include "BlockPaint.hpp"
 #include "Log.hpp"
 #include "model/Verbs.hpp"
@@ -143,10 +144,11 @@ Glib::RefPtr<Pango::Layout> CanvasView::title_layout(const model::Idea& i) {
 }
 
 cv::Size CanvasView::measure(const model::Idea& i) {
+    // s014: the picture is part of the size (its key changes if the file does).
     const std::string key = std::string(model::shape_name(i.shape)) + "|" +
-                            std::string(model::kind_name(i.kind)) + "|" + i.title;
+                            std::string(model::kind_name(i.kind)) + "|" + i.title + "|" + images().key(i);
     if (auto it = m_sizes.find(key); it != m_sizes.end()) return it->second;
-    const cv::Size s = paint::block_size(title_layout(i), i.shape);
+    const cv::Size s = paint::block_size(title_layout(i), i.shape, images().thumb(i));
     m_sizes[key] = s;
     return s;
 }

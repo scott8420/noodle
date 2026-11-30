@@ -157,7 +157,13 @@ void Shell::on_tidy() {  // handler: canvas -- forget the hand positions (one st
 }
 
 bool Shell::on_close_request() {  // handler: the window's X / Ctrl+Q
-    if (!m_dirty || m_closing) return false;   // false: let it close
+    if (!m_dirty || m_closing) {
+        // s014: closing for real -- an unsaved map's pictures go with it.
+        // (Here, not only in ~Shell: the application never deletes its window.)
+        std::error_code ec;
+        if (!m_unsaved.empty()) std::filesystem::remove_all(m_unsaved, ec);
+        return false;                           // false: let it close
+    }
     confirm_discard([this] { m_closing = true; close(); });
     return true;                                // true: not yet
 }

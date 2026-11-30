@@ -1,4 +1,5 @@
 #include "Shell.hpp"
+#include "ImageStore.hpp"
 #include "model/Hops.hpp"
 #include "core/Recents.hpp"
 #include "core/Prefs.hpp"
@@ -185,8 +186,9 @@ bool Shell::open_example() {  // helper
 }
 
 bool Shell::save_to(const std::filesystem::path& dir) {  // helper
-    // `from`: where the map's images live now -- the old bundle on Save As.
-    const auto r = model::io::save(m_map, dir, m_doc);
+    // `from`: where the map's images live now -- the old bundle on Save As,
+    // the unsaved-pictures folder on a first Save (s014: ImageStore's root).
+    const auto r = model::io::save(m_map, dir, images().root());
     if (!r.ok) {
         if (auto lg = log::get(log::Area::Io)) lg->error("save '{}': {}", dir.string(), r.error);
         show_error("Can't save the map", r.error);
@@ -194,6 +196,7 @@ bool Shell::save_to(const std::filesystem::path& dir) {  // helper
     }
     m_doc = dir;
     m_dirty = false;
+    sync_image_root();   // s014: pictures added from now on go into the bundle
     note_recent(dir.string());
     update_title();
     if (auto lg = log::get(log::Area::Io)) lg->info("saved '{}'", dir.string());
@@ -204,6 +207,10 @@ bool Shell::save_to(const std::filesystem::path& dir) {  // helper
 // selected, nothing is unsaved.
 void Shell::after_replace() {  // helper
     m_journal.clear();
+    // s014: no step can point at the old map's unsaved pictures any more.
+    std::error_code ec;
+    std::filesystem::remove_all(m_unsaved, ec);
+    sync_image_root();
     m_dirty = false;
     m_canvas.map_replaced();
     m_space.map_replaced();
@@ -243,6 +250,12 @@ bool Shell::import_from(const std::filesystem::path& file) {  // helper
                    detail);
     }
     return true;
+}
+
+// s014: where an idea's picture is copied to and read from -- the bundle, or
+// for a map never saved, the unsaved-pictures folder (Save copies across).
+void Shell::sync_image_root() {  // helper
+    images().set_root(m_doc.empty() ? m_unsaved : m_doc);
 }
 
 std::string Shell::export_stem() const {  // helper

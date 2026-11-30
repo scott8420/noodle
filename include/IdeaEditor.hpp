@@ -10,12 +10,21 @@
 //                  the kind applies at once (set_kind) and is put back if
 //                  refused (a container that still has members)
 //   forget()       the idea is gone (deleted, a new map): close, apply nothing
+//   the picture    s014 (R1.4): a row under the kind -- a preview, "Choose
+//                  Picture..." (a file dialog; the popover closes first, the
+//                  file is copied into the map's images and set_image is one
+//                  step), Remove (set_image to none, one step) and View (the
+//                  desktop's image viewer, full size). Where the images go is
+//                  ImageStore's root, which the Shell keeps current.
 //
 // Every write is one call into model::verbs (the journal's one door).
 #include "model/Map.hpp"
 
+#include <gtkmm/button.h>
 #include <gtkmm/dropdown.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/label.h>
+#include <gtkmm/image.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/textview.h>
 #include <sigc++/signal.h>
@@ -37,12 +46,18 @@ public:
 
 private:
     void finish();
+    void fill_picture(const model::Idea& i);      // s014: the preview row
+    void choose_picture();                        // s014: file dialog -> import -> set_image
+    void picture_chosen(const model::Uuid& id, const std::string& file);
 
     model::Map&        m_map;
     model::MapJournal& m_journal;
     Gtk::Entry         m_title;
     Gtk::DropDown      m_kind;
     Gtk::TextView      m_notes;
+    Gtk::Image         m_pic;          // s014: a fixed 48 px square (a Picture would ask for the image's own width)
+    Gtk::Label         m_pic_label;
+    Gtk::Button        m_pic_choose, m_pic_remove, m_pic_view;
     model::Uuid        m_id;
     bool               m_filling = false;
     sigc::signal<void()> m_done;

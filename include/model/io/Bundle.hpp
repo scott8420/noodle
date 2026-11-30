@@ -50,9 +50,25 @@ struct BundleLoad {
 };
 BundleLoad load(Map& m, const fs::path& dir);
 
-// Copy `src` into dir/images/ as <idea>.<ext> (ext lowercased; overwrites).
-// Returns the bundle-relative ref to hand to verbs::set_image, nullopt on
-// failure. Not a step: the file copy is not undone, the reference is.
+// Copy `src` into dir/images/ as <idea>.<ext> (ext lowercased). Returns the
+// bundle-relative ref to hand to verbs::set_image, nullopt on failure. Not a
+// step: the file copy is not undone, the reference is.
+// s014: never overwrites. If <idea>.<ext> is already there with other bytes
+// (a second picture for the same idea), the new one is <idea>-2.<ext>, -3 ...
+// -- so undoing back to the first picture still finds the first picture. The
+// same bytes again reuse the file that has them.
 std::optional<ImageRef> import_image(const fs::path& dir, const fs::path& src, const Uuid& idea);
+
+// s014: does the name look like a picture Noodle can show (png, jpg / jpeg,
+// gif, webp, bmp, svg, tif / tiff; any case)? The file pickers and the
+// drop target ask this; the image loader has the last word.
+bool is_image_name(const fs::path& p);
+
+// s014: where an UNSAVED map keeps the pictures added to it, until Save
+// copies them into the bundle: $XDG_CACHE_HOME/noodle/unsaved-<pid> (else
+// ~/.cache/..., else the temp dir). Not created here; import_image creates
+// it on the first picture. The shell empties it when the map is replaced and
+// at quit.
+fs::path unsaved_dir(long pid);
 
 }  // namespace noodle::model::io

@@ -90,27 +90,33 @@ void style_title(const Glib::RefPtr<Pango::Layout>& lay, const model::Idea& i) {
     lay->set_ellipsize(Pango::EllipsizeMode::END);
 }
 
-cv::Size block_size(const Glib::RefPtr<Pango::Layout>& lay, model::Shape shape) {
+cv::Size text_size(const Glib::RefPtr<Pango::Layout>& lay) {
     int w = 0, h = 0;
     lay->get_pixel_size(w, h);
     // The layout's logical width is the wrap width when it wraps; use ink.
     Pango::Rectangle ink, logical;
     lay->get_pixel_extents(ink, logical);
     w = std::min(w, std::max(ink.get_width(), 1) + 2);
-    cv::Size s;
-    switch (shape) {
-        case model::Shape::Rect:    s = {w + 26.0, h + 16.0}; break;
-        case model::Shape::Cloud:   s = {w + 52.0, h + 38.0}; break;
-        case model::Shape::Globe: {
-            const double d = std::max(w + 30.0, h + 30.0) * 1.04;
-            s = {d, d};
-            break;
-        }
-        default:                    s = {w + 32.0, h + 20.0}; break;
-    }
-    s.w = std::max(s.w, 72.0);
-    s.h = std::max(s.h, 34.0);
-    return s;
+    return {double(w), double(h)};
+}
+
+cv::Size block_size(const Glib::RefPtr<Pango::Layout>& lay, model::Shape shape, const Picture& pic) {
+    return cv::block_for(text_size(lay), shape, pic.size());
+}
+
+void picture(const Cairo::RefPtr<Cairo::Context>& cr, const Picture& p, const cv::Rect& r, double radius, double a) {
+    if (!p || r.w <= 0 || r.h <= 0) return;
+    cr->save();
+    rounded(cr, r, radius);
+    cr->clip();
+    cr->translate(r.x, r.y);
+    cr->scale(r.w / p.surf->get_width(), r.h / p.surf->get_height());
+    cr->set_source(p.surf, 0, 0);
+    // Smooth when scaled down a lot (a photo into a thumb at low zoom).
+    auto pat = cr->get_source();
+    if (auto sp = std::dynamic_pointer_cast<Cairo::SurfacePattern>(pat)) sp->set_filter(Cairo::SurfacePattern::Filter::GOOD);
+    cr->paint_with_alpha(a);
+    cr->restore();
 }
 
 void block(const Cairo::RefPtr<Cairo::Context>& cr, const model::Idea& i, const cv::Rect& b,
@@ -143,12 +149,21 @@ void block(const Cairo::RefPtr<Cairo::Context>& cr, const model::Idea& i, const 
     cr->set_line_width((sel ? 2.2 : 1.3) * look.line);
     cr->stroke();
 
+    const auto parts = cv::block_parts(b, text_size(lay), look.picture.size());
+    if (look.picture) {
+        picture(cr, look.picture, parts.thumb, 6, look.dimmed ? 0.75 : 1.0);
+        rounded(cr, parts.thumb, 6);
+        set(cr, mix(col, kText, 0.3), 0.5);
+        cr->set_line_width(1.0 * look.line);
+        cr->stroke();
+    }
+
     int lw, lh;
     lay->get_pixel_size(lw, lh);
     set(cr, kText, look.dimmed ? 0.7 : 1.0);
     // The layout is a centred column lay->get_width() wide (wider than the
     // text): centre the COLUMN on the block, not the text.
-    cr->move_to(b.cx() - lay->get_width() / PANGO_SCALE / 2.0, b.cy() - lh / 2.0);
+    cr->move_to(b.cx() - lay->get_width() / PANGO_SCALE / 2.0, parts.title_cy - lh / 2.0);
     lay->show_in_cairo_context(cr);
 }
 
@@ -186,8 +201,19 @@ void style_hint(const Glib::RefPtr<Pango::Layout>& lay) {
     lay->set_ellipsize(Pango::EllipsizeMode::END);
 }
 
+cv::Size hint_size(const Glib::RefPtr<Pango::Layout>& lay, const Picture& pic) {
+    int lw = 0, lh = 0;
+    lay->get_pixel_size(lw, lh);
+    double w = lw, h = lh;
+    if (pic) {
+        w = std::max(w, pic.w);
+        h += pic.h + 10;
+    }
+    return {w + 2 * kHintPad, h + 2 * kHintPad};
+}
+
 void hint_card(const Cairo::RefPtr<Cairo::Context>& cr, const cv::Rect& card, const model::Idea& i,
-               const Glib::RefPtr<Pango::Layout>& lay) {
+               const Glib::RefPtr<Pango::Layout>& lay, const Picture& pic) {
     rounded(cr, {card.x + 2, card.y + 4, card.w, card.h}, 10);   // shadow
     cr->set_source_rgba(0, 0, 0, 0.35);
     cr->fill();
@@ -197,8 +223,14 @@ void hint_card(const Cairo::RefPtr<Cairo::Context>& cr, const cv::Rect& card, co
     set(cr, kind_colour(i), 0.55);
     cr->set_line_width(1);
     cr->stroke();
+    double ty = card.y + kHintPad;
+    if (pic) {   // s014: the expanded picture on top, centred in the card
+        const cv::Rect r{card.cx() - pic.w / 2, ty, pic.w, pic.h};
+        picture(cr, pic, r, 6);
+        ty += pic.h + 10;
+    }
     set(cr, kText);
-    cr->move_to(card.x + kHintPad, card.y + kHintPad);
+    cr->move_to(card.x + kHintPad, ty);
     lay->show_in_cairo_context(cr);
 }
 

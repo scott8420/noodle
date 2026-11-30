@@ -1,4 +1,8 @@
 #include "Shell.hpp"
+#include "ImageStore.hpp"
+#include "model/io/Bundle.hpp"
+
+#include <unistd.h>
 #include "Log.hpp"
 #include "core/Recents.hpp"
 #include "model/io/Bundle.hpp"
@@ -100,11 +104,12 @@ void Shell::bind_actions() {  // bindings: actions + recents group
         l->signal_refocus().connect([this](model::Uuid id) { refocus_from_list(id); });
         l->signal_show_all().connect([this, l] { m_map.view_mut(l->view_id()).filter = {}; filter_changed(); });
     }
-    m_board.set_bundle_source([this] { return m_doc; });
+    m_board.set_bundle_source([] { return images().root(); });   // s014: the unsaved map's pictures too
     m_journal.set_on_change([this] {
         update_undo_ui();
         if (m_journal.size() > 0 && !m_dirty) { m_dirty = true; update_title(); }
     });
+    m_unsaved = model::io::unsaved_dir(static_cast<long>(::getpid()));   // s014
     load_starter();
 
     // ── Ctrl+Z from ANYWHERE but a text box ─────────────────────────────────

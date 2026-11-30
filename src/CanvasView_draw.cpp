@@ -1,4 +1,5 @@
 #include "CanvasView.hpp"
+#include "ImageStore.hpp"
 #include "BlockPaint.hpp"
 
 #include <glibmm/markup.h>
@@ -186,6 +187,7 @@ void CanvasView::draw_block(const Cairo::RefPtr<Cairo::Context>& cr, const model
     look.hovered  = m_hover == i.id;
     look.dimmed   = has_selection() && !look.selected && !look.hovered;
     look.line     = 1.0 / std::sqrt(zoom());
+    look.picture  = images().thumb(i);   // s014
     paint::block(cr, i, it->second, title_layout(i), look);
 }
 
@@ -200,15 +202,15 @@ void CanvasView::draw_hint(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h
     auto lay = create_pango_layout("");
     lay->set_markup(hint_markup(m_map, *i, "Double-click to edit"));
     style_hint(lay);
-    int lw, lh;
-    lay->get_pixel_size(lw, lh);
-    const double cw = lw + 2 * kHintPad, ch = lh + 2 * kHintPad;
+    const paint::Picture pic = images().card(*i);   // s014: the expanded picture
+    const cv::Size cs = hint_size(lay, pic);
+    const double cw = cs.w, ch = cs.h;
 
     const cv::Rect& b = m_scene->box.at(i->id);
     double x0, y0, x1, y1;
     to_screen(b.x, b.y, x0, y0);
     to_screen(b.x + b.w, b.y + b.h, x1, y1);
-    hint_card(cr, cv::card_spot({x0, y0, x1 - x0, y1 - y0}, cw, ch, w, h), *i, lay);
+    hint_card(cr, cv::card_spot({x0, y0, x1 - x0, y1 - y0}, cw, ch, w, h), *i, lay, pic);
 }
 
 }  // namespace noodle

@@ -33,6 +33,11 @@ Shell::Shell()
 }
 
 Shell::~Shell() {
+    // s014: an unsaved map's pictures go with it (Save would have copied them).
+    if (!m_unsaved.empty()) {
+        std::error_code ec;
+        std::filesystem::remove_all(m_unsaved, ec);
+    }
     // s010: a glow change still waiting for its write goes out now.
     if (m_prefs_save.connected()) {
         m_prefs_save.disconnect();
