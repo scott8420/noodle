@@ -117,6 +117,25 @@ void Shell::on_open() {  // handler: pick a .noodle folder
     });
 }
 
+// s015: Noodle was handed a path (noodle Mine.noodle, Files -> map.noodlemap,
+// a second `noodle X.noodle` forwarded to this window over D-Bus). The same
+// rules as File > Open: ask before losing changes, refuse what isn't a map.
+void Shell::open_from_outside(const std::filesystem::path& p) {  // handler
+    const auto dir = model::io::bundle_for(p);
+    if (!dir) {
+        if (auto lg = log::get(log::Area::Io)) lg->warn("open from outside: '{}' is not a map", p.string());
+        show_error("Can't open that", p.filename().string() +
+                   " is not a Noodle map.\nA map is a .noodle folder (or the map.noodlemap file inside one).");
+        return;
+    }
+    std::error_code ec;
+    if (!m_doc.empty() && std::filesystem::equivalent(m_doc, *dir, ec)) {
+        if (auto lg = log::get(log::Area::Io)) lg->info("open from outside: '{}' is already open", dir->string());
+        return;   // already the map on screen: just come forward (App presents)
+    }
+    confirm_discard([this, d = *dir] { open_bundle(d); });
+}
+
 void Shell::on_save() {  // handler: to its bundle, or ask where
     if (m_doc.empty()) { on_save_as(); return; }
     save_to(m_doc);

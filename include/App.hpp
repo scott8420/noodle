@@ -15,7 +15,10 @@ public:
 protected:
     App();
     void on_activate() override;
-    void on_startup() override;   // accelerators, driven from core::shortcut_registry()
+    void on_startup() override;
+    // s015: HANDLES_OPEN -- `noodle Mine.noodle`, Files opening map.noodlemap,
+    // D-Bus Open on a running Noodle. The one window opens the first path.
+    void on_open(const type_vec_files& files, const Glib::ustring& hint) override;   // accelerators, driven from core::shortcut_registry()
 
 private:
     Shell& ensure_shell();        // one window, ever: built on first need, then reused

@@ -109,6 +109,7 @@ add_executable(noodle_selftest
     src/selftest_folio.cpp
     src/selftest_tour.cpp
     src/selftest_image.cpp
+    src/selftest_open.cpp
     src/core/Stones.cpp
 )
 target_link_libraries(noodle_selftest PRIVATE noodle_core noodle_model)

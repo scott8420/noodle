@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- s015: the type of map.noodlemap, the file inside every saved .noodle
+     folder that Files can open (a folder is always inode/directory to GNOME).
+     Installed to share/mime/packages/ by install.sh. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-noodle-map">
+    <comment>Noodle map</comment>
+    <icon name="io.github.scott8420.Noodle"/>
+    <generic-icon name="x-office-document"/>
+    <glob pattern="*.noodlemap"/>
+  </mime-type>
+</mime-info>

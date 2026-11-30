@@ -16,6 +16,43 @@ bool is_bundle(const fs::path& dir) {
     return fs::is_directory(dir, ec) && fs::is_regular_file(dir / kMapFile, ec);
 }
 
+std::optional<fs::path> bundle_for(const fs::path& p) {
+    if (p.empty()) return std::nullopt;
+    std::error_code ec;
+    fs::path abs = fs::absolute(p, ec);
+    if (ec) abs = p;
+    abs = abs.lexically_normal();
+    if (!abs.has_filename()) abs = abs.parent_path();   // "Novel.noodle/" -> "Novel.noodle"
+    if (is_bundle(abs)) return abs;
+    if (fs::is_regular_file(abs, ec) && is_bundle(abs.parent_path())) return abs.parent_path();
+    return std::nullopt;
+}
+
+const std::string& opener_text() {
+    static const std::string text =
+        "This folder is a Noodle map.\n"
+        "Open this file (double-click it in Files) to open the map in Noodle.\n"
+        "The map itself is map.json; pictures are in images/.\n";
+    return text;
+}
+
+namespace {
+// Best effort: a stale or missing opener is rewritten, an error is ignored.
+void write_opener(const fs::path& dir) {
+    const fs::path f = dir / kOpenerFile;
+    {
+        std::ifstream in(f, std::ios::binary);
+        if (in) {
+            std::ostringstream have;
+            have << in.rdbuf();
+            if (have.str() == opener_text()) return;
+        }
+    }
+    std::ofstream out(f, std::ios::binary | std::ios::trunc);
+    if (out) out << opener_text();
+}
+}  // namespace
+
 fs::path with_ext(const fs::path& p) {
     if (p.extension() == kBundleExt) return p;
     fs::path out = p;
@@ -64,6 +101,7 @@ SaveResult save(Map& m, const fs::path& dir, const fs::path& from) {
     }
     fs::rename(tmp, dir / kMapFile, ec);
     if (ec) return {false, "cannot replace map.json: " + ec.message()};
+    write_opener(dir);
     return {true, {}};
 }
 

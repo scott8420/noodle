@@ -51,6 +51,8 @@ void folio_selftest(const std::function<void(const std::string&, bool, const std
 void tour_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
 // src/selftest_image.cpp -- s014: pictures on ideas.
 void image_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
+// src/selftest_open.cpp -- s015: opening a map from the command line / Files.
+void open_selftest(const std::function<void(const std::string&, bool, const std::string&)>& check);
 
 namespace {
 int g_pass = 0, g_fail = 0;
@@ -510,6 +512,9 @@ int main(int argc, char** argv) {
 
     // ── s014: images on ideas (src/selftest_image.cpp) ──────────────────────
     image_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
+
+    // ── s015: open from outside (src/selftest_open.cpp) ─────────────────────
+    open_selftest([](const std::string& n, bool ok, const std::string& d) { check(n, ok, d); });
 
     std::cout << "-----------------------------------------------\n";
     std::cout << g_pass << " pass / " << g_fail << " fail\n";

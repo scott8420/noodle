@@ -7,7 +7,7 @@
 #   ./install.sh --build         build first (./build.sh)
 #
 # Installs the binary, the desktop entry, the D-Bus service, the scalable and
-# symbolic icons, and records every path in share/noodle/install-manifest.txt
+# symbolic icons, the map file type (s015: map.noodlemap opens in Noodle), and records every path in share/noodle/install-manifest.txt
 # so uninstall.sh removes exactly what was put there. sudo only if the prefix
 # isn't writable.
 set -euo pipefail
@@ -41,6 +41,7 @@ files=(
     "$BINDIR/$APP"
     "$SHARE/applications/$APP_ID.desktop"
     "$SHARE/dbus-1/services/$APP_ID.service"
+    "$SHARE/mime/packages/$APP_ID.xml"
     "$SHARE/icons/hicolor/scalable/apps/$APP_ID.svg"
     "$SHARE/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
     "$MANIFEST"
@@ -52,7 +53,7 @@ sed "s|@BINDIR@|$BINDIR|g" "data/$APP_ID.service.in" > "$tmp/$APP_ID.service"
 printf '%s\n' "${files[@]}" > "$tmp/manifest"
 
 # copy beside, then rename: a running Noodle keeps its old file
-$SUDO install -d "$BINDIR" "$SHARE/applications" "$SHARE/dbus-1/services" \
+$SUDO install -d "$BINDIR" "$SHARE/applications" "$SHARE/dbus-1/services" "$SHARE/mime/packages" \
     "$SHARE/icons/hicolor/scalable/apps" "$SHARE/icons/hicolor/symbolic/apps" "$SHARE/$APP"
 $SUDO install -m 755 "build/$APP" "$BINDIR/.$APP.new"
 $SUDO mv -f "$BINDIR/.$APP.new" "$BINDIR/$APP"
@@ -61,10 +62,12 @@ $SUDO install -m 644 "$tmp/$APP_ID.service" "$SHARE/dbus-1/services/$APP_ID.serv
 $SUDO install -m 644 "data/$APP_ID.svg" "$SHARE/icons/hicolor/scalable/apps/$APP_ID.svg"
 $SUDO install -m 644 "data/$APP_ID-symbolic.svg" \
     "$SHARE/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
+$SUDO install -m 644 "data/$APP_ID.mime.xml" "$SHARE/mime/packages/$APP_ID.xml"
 $SUDO install -m 644 "$tmp/manifest" "$MANIFEST"
 
 command -v gtk4-update-icon-cache >/dev/null && $SUDO gtk4-update-icon-cache -qtf "$SHARE/icons/hicolor" || true
 command -v update-desktop-database >/dev/null && $SUDO update-desktop-database -q "$SHARE/applications" || true
+command -v update-mime-database >/dev/null && $SUDO update-mime-database "$SHARE/mime" || true
 
 echo "Installed Noodle into $PREFIX"
 case ":$PATH:" in *":$BINDIR:"*) ;; *) echo "Note: $BINDIR is not on your PATH." ;; esac

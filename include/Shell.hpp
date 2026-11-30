@@ -83,6 +83,9 @@ public:
     ~Shell() override;
 
     void build_ui();                             // category: glue
+    // s015: a path from outside -- the command line, Files, D-Bus Open (App::on_open).
+    // A .noodle folder or a file in one (map.noodlemap); "Save changes?" first.
+    void open_from_outside(const std::filesystem::path& p);   // category: handler
 
 private:
     // ── zones ──────────────────────────────────────────────────────────────

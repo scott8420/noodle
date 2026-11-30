@@ -37,6 +37,7 @@ $SUDO rmdir "$PREFIX/share/$APP" 2>/dev/null || true
 
 command -v gtk4-update-icon-cache >/dev/null && $SUDO gtk4-update-icon-cache -qtf "$PREFIX/share/icons/hicolor" || true
 command -v update-desktop-database >/dev/null && $SUDO update-desktop-database -q "$PREFIX/share/applications" || true
+[ -d "$PREFIX/share/mime" ] && command -v update-mime-database >/dev/null && $SUDO update-mime-database "$PREFIX/share/mime" || true
 
 if [ "$PURGE" = 1 ]; then
     rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/$APP" \

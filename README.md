@@ -35,6 +35,15 @@ Folio links it. See [libs/noodlefmt/README.md](libs/noodlefmt/README.md).
 ./uninstall.sh          # remove exactly what was installed
 ```
 
+## Open a map
+
+```bash
+noodle Mine.noodle      # a map is a .noodle folder
+```
+
+In Files, double-click the `map.noodlemap` file inside a map's folder
+(every map saved since s015 has one) -- installed, it opens in Noodle.
+
 ## License
 
 MIT -- see [LICENSE](LICENSE).

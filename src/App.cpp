@@ -1,7 +1,9 @@
 #include "App.hpp"
 #include "core/Shortcuts.hpp"
 
+#include <filesystem>
 #include <vector>
+#include <giomm/file.h>
 #include "Shell.hpp"
 #include "Appearance.hpp"
 #include "Log.hpp"
@@ -27,7 +29,7 @@ Glib::RefPtr<App> App::create() {
     return Glib::make_refptr_for_instance(new App());
 }
 
-App::App() : Gtk::Application("io.github.scott8420.Noodle") {
+App::App() : Gtk::Application("io.github.scott8420.Noodle", Gio::Application::Flags::HANDLES_OPEN) {
     // s002: the quick-settings tile and its --send / --send-clipboard doors
     // came out with Cairn's demo pages -- Noodle is a general app, not a
     // utility (ARC, s001 tree calls). DBusActivatable stays: it is how GNOME
@@ -52,6 +54,22 @@ void App::on_startup() {
 
 void App::on_activate() {
     ensure_shell().present();
+}
+
+// s015: opened with paths. One window, ever, so the first path is the map;
+// any more are logged and left (a second window is not Noodle's shape).
+// A path GIO can't give a local name for (a remote URI) is refused in the
+// window like any other non-map.
+void App::on_open(const type_vec_files& files, const Glib::ustring&) {
+    auto& shell = ensure_shell();
+    shell.present();
+    if (files.empty()) return;
+    const std::string path = files.front()->get_path();
+    shell.open_from_outside(path.empty() ? std::filesystem::path(files.front()->get_uri())
+                                         : std::filesystem::path(path));
+    if (files.size() > 1)
+        if (auto lg = log::get(log::Area::App))
+            lg->info("open: {} paths given, opened the first (one window)", files.size());
 }
 
 // One window, ever: D-Bus activation of a running Noodle must not open a

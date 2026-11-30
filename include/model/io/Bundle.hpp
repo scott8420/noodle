@@ -23,9 +23,21 @@ inline constexpr const char* kBundleExt = ".noodle";
 inline constexpr const char* kMapFile   = "map.json";
 inline constexpr const char* kImagesDir = "images";
 inline constexpr const char* kThumbsDir = "thumbs";
+// s015: the file in every saved bundle that Files can double-click. A folder
+// is always "a folder" to GNOME (inode/directory), so the bundle carries one
+// small file of Noodle's own type (application/x-noodle-map, *.noodlemap);
+// opening it opens the folder it sits in. Its text says what it is. Not part
+// of the format: readers (noodlefmt, Folio) ignore it; a bundle without one
+// still opens.
+inline constexpr const char* kOpenerFile = "map.noodlemap";
+const std::string& opener_text();
 
 // A folder with a map.json in it.
 bool is_bundle(const fs::path& dir);
+// s015: what a path handed to Noodle (command line, Files, D-Bus Open) means:
+// the bundle folder itself, or any file directly inside one (map.noodlemap,
+// map.json) -> that folder. Anything else -> nullopt (the caller says why).
+std::optional<fs::path> bundle_for(const fs::path& p);
 // "Novel" -> "Novel.noodle"; a path already ending .noodle is left alone.
 fs::path with_ext(const fs::path& p);
 // Now, as ISO 8601 UTC ("2026-11-29T01:15:29Z").
@@ -38,6 +50,8 @@ struct SaveResult {
 // Write the bundle at `dir` (created if needed). meta.modified is stamped, and
 // meta.created too if it is empty. map.json is written to map.json.tmp first
 // and renamed over, so a crash never leaves a half-written map.
+// s015: map.noodlemap is written too when it is missing or stale (never
+// fatal: a bundle that can't get one is still a whole map).
 // `from` is where the map's images live now (the old bundle on Save As, the
 // staging folder of an unsaved map); referenced images are copied from there.
 // Nothing in images/ is ever deleted: undo may still point at it.
