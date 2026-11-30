@@ -187,6 +187,7 @@ add_executable(noodle
     src/IdeaListView.cpp
     src/OutlineView.cpp
     src/BoardView.cpp
+    src/WelcomePage.cpp
     src/FilterButton.cpp
     src/AboutWindow.cpp
     src/ShortcutsDialog.cpp

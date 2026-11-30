@@ -34,6 +34,21 @@ void recents_remove(std::vector<std::string>& list, const std::string& path) {
     if (it != list.end()) list.erase(it);
 }
 
+std::vector<std::string> recents_labels(const std::vector<std::string>& list) {
+    std::vector<std::string> names(list.size());
+    for (std::size_t i = 0; i < list.size(); ++i) names[i] = fs::path(normalise(list[i])).filename().string();
+    std::vector<bool> clash(list.size(), false);
+    for (std::size_t i = 0; i < names.size(); ++i)
+        for (std::size_t j = i + 1; j < names.size(); ++j)
+            if (names[i] == names[j]) clash[i] = clash[j] = true;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (!clash[i]) continue;
+        const std::string parent = fs::path(normalise(list[i])).parent_path().filename().string();
+        if (!parent.empty()) names[i] += "  (" + parent + ")";
+    }
+    return names;
+}
+
 std::vector<std::string> load_recents(const std::string& file) {
     std::vector<std::string> out;
     std::ifstream f(file);

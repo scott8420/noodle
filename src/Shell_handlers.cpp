@@ -101,6 +101,23 @@ void Shell::on_new() {  // handler: an empty map
     });
 }
 
+// s016: File > Close Map (Ctrl+W). "Save changes?" first, then no map: the
+// welcome page (New / Open / Example / the recent maps). The window stays;
+// Ctrl+Q quits.
+void Shell::on_close_map() {  // handler
+    if (m_closed) return;
+    confirm_discard([this] {
+        {
+            model::Map::Loading load(m_map);   // not a step
+            m_map.reset();
+        }
+        m_doc.clear();
+        after_replace();
+        set_closed(true);
+        if (auto lg = log::get(log::Area::Io)) lg->info("closed the map");
+    });
+}
+
 void Shell::on_open() {  // handler: pick a .noodle folder
     confirm_discard([this] {
         auto dialog = Gtk::FileDialog::create();

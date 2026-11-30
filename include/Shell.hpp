@@ -12,6 +12,7 @@
 #include "BoardView.hpp"     // s011 (M7): the board
 #include "FilterButton.hpp"  // s011 (M7): the header's filter
 #include "RecordDialog.hpp"  // s013 (M9): the fly-through's progress
+#include "WelcomePage.hpp"   // s016: no map open (File > Close Map)
 
 #include <gtkmm/applicationwindow.h>
 #include <giomm/menu.h>
@@ -107,6 +108,7 @@ private:
     // s003 -- the file verbs. A map is a .noodle FOLDER (model/io/Bundle).
     void on_new();                               // category: handler: an empty map (asks first if unsaved)
     void on_open();                              // category: handler: pick a .noodle folder
+    void on_close_map();                         // category: handler: s016 -- "Save changes?", then the welcome page
     void on_save();                              // category: handler: to its bundle, or Save As if it has none
     void on_save_as();                           // category: handler: pick a name -> <name>.noodle
     void on_open_example();                      // category: handler: File > Open Example > HSV (asks first if unsaved)
@@ -135,6 +137,7 @@ private:
     void export_to(Export what, const std::filesystem::path& file);   // category: helper: s012 -- write it, or say why not
     std::string export_stem() const;              // category: helper: s012 -- the name an export is offered
     void after_replace();                         // category: helper: a new document -- journal, canvas, title
+    void set_closed(bool closed);                 // category: helper: s016 -- the welcome page + greyed verbs
     void sync_image_root();                       // category: helper: s014 -- ImageStore's root = the bundle or m_unsaved
     void confirm_discard(std::function<void()> then);     // category: helper: "Save changes?" before losing them
     void show_error(const std::string& heading, const std::string& detail);   // category: helper
@@ -191,6 +194,7 @@ private:
     View                  m_view = View::Canvas;
     bool                  m_switching = false;   // show_view is setting the header toggles
     std::filesystem::path m_doc;               // the map's bundle; empty = never saved
+    bool m_closed = false;                     // s016: File > Close Map -- no map, the welcome page up
     std::filesystem::path m_unsaved;           // s014: an unsaved map's pictures (io::unsaved_dir), emptied on replace / quit
     bool                  m_dirty = false;     // a step since the last save / open / new
     bool                  m_closing = false;   // the close-request answer was "discard" / saved
@@ -202,6 +206,7 @@ private:
     // tabs, revealers -- an open drawer covers its tab.
     core::Drawers       m_drawers;
     widgets::Overlay    m_overlay;
+    WelcomePage         m_welcome;             // s016
     widgets::Box        m_scrim;
     widgets::Button     m_left_tab, m_right_tab;
     widgets::Revealer   m_left_drawer, m_right_drawer;

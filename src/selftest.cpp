@@ -360,6 +360,21 @@ int main(int argc, char** argv) {
               loaded.size() == 1 && loaded.front() == live);
         check("recents: missing file -> empty",
               core::load_recents(base + "/nope.json").empty());
+
+        // s016: the labels the menu and the welcome page show.
+        const auto lab = core::recents_labels({"/home/s/Novel.noodle", "/home/s/Drafts/Novel.noodle",
+                                               "/home/s/Poems.noodle", "/x/Trail.noodle/"});
+        check("recents: a unique name is the folder's name", lab.size() == 4 && lab[2] == "Poems.noodle", lab[2]);
+        check("recents: two of a name each get their parent",
+              lab[0] == "Novel.noodle  (s)" && lab[1] == "Novel.noodle  (Drafts)", lab[0] + " | " + lab[1]);
+        check("recents: a trailing slash still gives the name", lab[3] == "Trail.noodle", lab[3]);
+        check("recents: no entries, no labels", core::recents_labels({}).empty());
+
+        // s016: File > Close Map is on Ctrl+W.
+        bool close_key = false;
+        for (const auto& r : core::shortcut_registry())
+            if (r.action == "win.close-map" && r.accels == std::vector<std::string>{"<Ctrl>w"}) close_key = true;
+        check("shortcuts: Close Map is Ctrl+W (s016)", close_key);
     }
 
     // -- s010: Prefs (the glow strength) --------------------------------------

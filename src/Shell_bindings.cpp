@@ -25,6 +25,7 @@ void Shell::bind_actions() {  // bindings: actions + recents group
     add_action("open",          sigc::mem_fun(*this, &Shell::on_open));
     add_action("save",          sigc::mem_fun(*this, &Shell::on_save));
     add_action("save-as",       sigc::mem_fun(*this, &Shell::on_save_as));
+    add_action("close-map",     sigc::mem_fun(*this, &Shell::on_close_map));   // s016
     add_action("tidy",          sigc::mem_fun(*this, &Shell::on_tidy));
     add_action("open-example",  sigc::mem_fun(*this, &Shell::on_open_example));
     // s012 (M8): File > Import, File > Export.

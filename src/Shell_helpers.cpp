@@ -65,21 +65,8 @@ void Shell::rebuild_recents_menu() {  // helper: repaint the submenu
     if (!m_recents_menu) return;
     m_recents_menu->remove_all();
 
-    // Display name = folder basename; identical basenames get their parent dir
-    // appended so they're distinguishable (Curvz's disambiguation).
-    std::vector<std::string> names(m_recents.size());
-    for (std::size_t i = 0; i < m_recents.size(); ++i)
-        names[i] = std::filesystem::path(m_recents[i]).filename().string();
-    for (std::size_t i = 0; i < names.size(); ++i)
-        for (std::size_t j = i + 1; j < names.size(); ++j)
-            if (names[i] == names[j]) {
-                const std::string pi =
-                    std::filesystem::path(m_recents[i]).parent_path().filename().string();
-                const std::string pj =
-                    std::filesystem::path(m_recents[j]).parent_path().filename().string();
-                if (!pi.empty()) names[i] += "  (" + pi + ")";
-                if (!pj.empty()) names[j] += "  (" + pj + ")";
-            }
+    // Display name = folder basename, disambiguated (core::recents_labels).
+    const auto names = core::recents_labels(m_recents);
 
     for (std::size_t i = 0; i < m_recents.size(); ++i) {
         auto item = Gio::MenuItem::create(names[i], "");
@@ -92,6 +79,7 @@ void Shell::rebuild_recents_menu() {  // helper: repaint the submenu
     clear_section->append("Clear recent", "recents.clear");
     m_recents_menu->append_section("", clear_section);
     if (m_recents_clear) m_recents_clear->set_enabled(!m_recents.empty());
+    m_welcome.set_recents(m_recents, names);   // s016: the welcome page lists the same maps
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -206,6 +194,7 @@ bool Shell::save_to(const std::filesystem::path& dir) {  // helper
 // A different document is on screen: no step carries over, nothing is
 // selected, nothing is unsaved.
 void Shell::after_replace() {  // helper
+    set_closed(false);   // s016: any map on screen ends the welcome page
     m_journal.clear();
     // s014: no step can point at the old map's unsaved pictures any more.
     std::error_code ec;
@@ -368,10 +357,31 @@ void Shell::show_error(const std::string& heading, const std::string& detail) { 
     dialog->show(*this);
 }
 
+// s016: File > Close Map leaves no map: the welcome page covers the views and
+// the verbs that need a map grey out. Anything that puts a map on screen goes
+// through after_replace, which ends it.
+void Shell::set_closed(bool closed) {  // helper
+    m_closed = closed;
+    m_welcome.set_visible(closed);
+    for (const char* name : {"save", "save-as", "close-map", "export-opml", "export-markdown", "export-csv",
+                             "export-canvas-png", "export-canvas-svg", "export-canvas-pdf",
+                             "export-space-png", "export-space-webm", "fit", "tidy", "jump"})
+        if (auto a = std::dynamic_pointer_cast<Gio::SimpleAction>(lookup_action(name))) a->set_enabled(!closed);
+    m_view_switch.set_sensitive(!closed);
+    m_filter.set_sensitive(!closed);
+    if (closed) {
+        m_drawers.close();
+        apply_drawers();
+        m_welcome.focus_first();
+    }
+    update_title();
+}
+
 // "• Novel — Noodle": the bundle's name, a dot while there are unsaved steps.
 void Shell::update_title() {  // helper
     // s005: a map that was never saved goes by its own title (the example),
     // else "Untitled".
+    if (m_closed) { set_title("Noodle"); return; }   // s016: no map open
     const std::string name = !m_doc.empty()        ? m_doc.stem().string()
                            : !m_map.title().empty() ? m_map.title()
                                                     : std::string("Untitled");

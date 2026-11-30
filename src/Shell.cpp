@@ -21,6 +21,7 @@ Shell::Shell()
       m_view_board("shell.view_board"),
       m_views("shell.views"),
       m_overlay("shell.drawers.overlay"),
+      m_welcome("shell.welcome"),
       m_scrim("shell.drawers.scrim", Gtk::Orientation::VERTICAL),
       m_left_tab("shell.drawers.left_tab"),
       m_right_tab("shell.drawers.right_tab"),

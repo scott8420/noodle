@@ -143,6 +143,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"File", "win.open",    {"<Ctrl>o"},        "", "Open a .noodle map"},
         {"File", "win.save",    {"<Ctrl>s"},        "", "Save"},
         {"File", "win.save-as", {"<Ctrl><Shift>s"}, "", "Save as a new .noodle map"},
+        {"File", "win.close-map", {"<Ctrl>w"},      "", "Close the map (s016)"},
 
         // ── General ───────────────────────────────────────────────────────────
         {"General", "win.shortcuts",     {"<Ctrl>question", "<Ctrl>slash"}, "",

@@ -28,6 +28,11 @@ void recents_add(std::vector<std::string>& list, const std::string& path,
                  std::size_t max = kMaxRecents);
 void recents_remove(std::vector<std::string>& list, const std::string& path);
 
+// s016: what a person reads for each entry -- the folder's name, and where two
+// share a name, each gets its parent folder after it ("Novel  (Drafts)").
+// The Open Recent menu and the welcome page both show these.
+std::vector<std::string> recents_labels(const std::vector<std::string>& list);
+
 // Persistence pump -- encode + decode adjacent so they can't drift.
 std::vector<std::string> load_recents(const std::string& file);
 bool                     save_recents(const std::string& file,

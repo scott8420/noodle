@@ -227,6 +227,14 @@ void Shell::build_drawers() {  // zone: overlay + two edge drawers, tabs, scrim
     m_space_crumbs.set_active(false);
     m_overlay.add_overlay(m_space_nav);       // s009: gizmo + readout + hop pad, only in Space
     m_space_nav.set_visible(false);
+    // s016: the welcome page -- over the views and their toolbars, under the
+    // drawers. Hidden until File > Close Map.
+    m_overlay.add_overlay(m_welcome);
+    m_welcome.set_visible(false);
+    m_welcome.on_new     = [this] { activate_action("win.new"); };
+    m_welcome.on_open    = [this] { activate_action("win.open"); };
+    m_welcome.on_example = [this] { activate_action("win.open-example"); };
+    m_welcome.on_recent  = [this](const std::string& p) { on_recent_open(p); };
     m_overlay.add_overlay(m_left_drawer);
     m_overlay.add_overlay(m_right_drawer);
 }
@@ -245,6 +253,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone: hamburger model
     file->append_submenu("Open Example", examples);
     file->append("Save", "win.save");
     file->append("Save As\u2026", "win.save-as");
+    file->append("Close Map", "win.close-map");   // s016
     // s012 (M8): files from other programs in, and out.
     file->append("Import\u2026", "win.import");
     auto exports = Gio::Menu::create();
