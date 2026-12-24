@@ -2,6 +2,7 @@
 # install.sh -- install Noodle.
 #
 #   ./install.sh                 into ~/.local (no sudo)
+#   ./install.sh --release   build an optimised copy in build-release/, install that
 #   ./install.sh --system        into /usr/local (sudo)
 #   ./install.sh --prefix DIR    into DIR
 #   ./install.sh --build         build first (./build.sh)
@@ -12,6 +13,16 @@
 # isn't writable.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+
+# --release (see above) may go anywhere on the line: note it, drop it from the
+# options the rest of this script reads.
+RELEASE=0
+BUILD_TREE=build
+rel_args=()
+for a in "$@"; do
+    if [ "$a" = --release ]; then RELEASE=1; BUILD_TREE=build-release; else rel_args+=("$a"); fi
+done
+set -- ${rel_args[@]+"${rel_args[@]}"}
 
 APP=noodle
 APP_ID=io.github.scott8420.Noodle
@@ -27,8 +38,13 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-[ "$BUILD" = 1 ] && ./build.sh
-[ -x "build/$APP" ] || { echo "No build/$APP -- run ./build.sh or pass --build." >&2; exit 1; }
+if [ "$RELEASE" = 1 ]; then
+    cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+    cmake --build build-release --target noodle -j"$(nproc)"
+else
+    [ "$BUILD" = 1 ] && ./build.sh
+fi
+[ -x "$BUILD_TREE/$APP" ] || { echo "No $BUILD_TREE/$APP -- run ./build.sh or pass --build." >&2; exit 1; }
 
 SUDO=""
 mkdir -p "$PREFIX" 2>/dev/null || true
@@ -55,7 +71,7 @@ printf '%s\n' "${files[@]}" > "$tmp/manifest"
 # copy beside, then rename: a running Noodle keeps its old file
 $SUDO install -d "$BINDIR" "$SHARE/applications" "$SHARE/dbus-1/services" "$SHARE/mime/packages" \
     "$SHARE/icons/hicolor/scalable/apps" "$SHARE/icons/hicolor/symbolic/apps" "$SHARE/$APP"
-$SUDO install -m 755 "build/$APP" "$BINDIR/.$APP.new"
+$SUDO install -m 755 "$BUILD_TREE/$APP" "$BINDIR/.$APP.new"
 $SUDO mv -f "$BINDIR/.$APP.new" "$BINDIR/$APP"
 $SUDO install -m 644 "$tmp/$APP_ID.desktop" "$SHARE/applications/$APP_ID.desktop"
 $SUDO install -m 644 "$tmp/$APP_ID.service" "$SHARE/dbus-1/services/$APP_ID.service"
